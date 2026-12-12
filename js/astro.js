@@ -113,6 +113,45 @@
     };
   }
 
-  const api = { julianDay, gmstDeg, precessor, altAz, refract, separation, bearing, normalizeObservation, observe, norm360 };
+  /*
+   * Celestial fix: from the time and the measured altitudes of known stars, find where on Earth
+   * the observer stands. Each sighting is a circle of equal altitude; with two stars the circles
+   * cross at two points, with three or more there is normally one. Brute-force 1° grid over the
+   * globe, then pattern-search refinement of each distinct minimum. Sightings: [{ ra, dec, alt }]
+   * (J2000 degrees; alt as observed). refraction: true if the altitudes were not corrected for it.
+   */
+  function celestialFix(jd, sightings, refraction = false) {
+    if (!(sightings.length >= 2)) throw new Error('Need at least two star sightings');
+    const prec = precessor(jd), g = gmstDeg(jd);
+    const S = sightings.map((s) => ({ ...prec(s.ra, s.dec), alt: s.alt }));
+    const err = (lat, lon) => {
+      let e = 0;
+      for (const s of S) { let h = altAz(g + lon - s.ra, s.dec, lat).alt; if (refraction) h = refract(h); e += (h - s.alt) ** 2; }
+      return e;
+    };
+    const grid = [];
+    for (let lat = -89.5; lat < 90; lat += 1) for (let lon = -179.5; lon < 180; lon += 1) grid.push([err(lat, lon), lat, lon]);
+    grid.sort((a, b) => a[0] - b[0]);
+    const picks = [];
+    for (const c of grid) {
+      if (picks.length === 2) break;
+      if (picks.every((p) => separation(p[2], p[1], c[2], c[1]) > 15)) picks.push(c);
+    }
+    return picks.map(([, lat0, lon0]) => {
+      let lat = lat0, lon = lon0, e = err(lat, lon);
+      for (let step = 0.5; step > 1e-5; step /= 2) {
+        for (let moved = true; moved;) {
+          moved = false;
+          for (const [dl, dn] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
+            const la = Math.max(-90, Math.min(90, lat + dl)), lo = lon + dn, v = err(la, lo);
+            if (v < e) { lat = la; lon = lo; e = v; moved = true; }
+          }
+        }
+      }
+      return { lat, lon: ((lon + 540) % 360) - 180, rms: Math.sqrt(e / S.length) };
+    }).sort((a, b) => a.rms - b.rms);
+  }
+
+  const api = { julianDay, gmstDeg, precessor, altAz, refract, separation, bearing, normalizeObservation, observe, norm360, celestialFix };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AstraAstro = api;
 })(typeof self !== 'undefined' ? self : this);

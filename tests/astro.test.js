@@ -60,3 +60,18 @@ test('Polaris sits at altitude ≈ observer latitude', () => {
   const polaris = A.observe(obs, [BY_ID.UMI]).constellations[0].stars[0];
   near(polaris.alt, 52.5, 0.8, 'Polaris altitude');
 });
+
+test('celestial fix recovers the observer from measured star altitudes', () => {
+  const { BY_ID } = require('../js/catalog.js');
+  const star = (id, key) => BY_ID[id].stars.find((s) => s.key === key);
+  const o = A.normalizeObservation({ utc: '1983-11-08T23:00:00Z', lat: 52.4977, lon: 13.2414, refraction: true });
+  const prec = A.precessor(o.jd), lst = A.norm360(A.gmstDeg(o.jd) + o.lon);
+  const sight = (s) => { const p = prec(s.ra, s.dec); return { ra: s.ra, dec: s.dec, alt: A.refract(A.altAz(lst - p.ra, p.dec, o.lat).alt) }; };
+  const three = [star('UMA', 'dubhe'), star('ORI', 'betelgeuse'), star('CAS', 'schedar')].map(sight);
+  const [best] = A.celestialFix(o.jd, three, true);
+  assert.ok(Math.abs(best.lat - o.lat) < 0.01 && Math.abs(best.lon - o.lon) < 0.01, JSON.stringify(best));
+  // Two stars: two candidate positions, one of them is the true site.
+  const two = A.celestialFix(o.jd, three.slice(0, 2), true);
+  assert.strictEqual(two.length, 2);
+  assert.ok(two.some((c) => Math.abs(c.lat - o.lat) < 0.01 && Math.abs(c.lon - o.lon) < 0.01), JSON.stringify(two));
+});
