@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Field manual{% endblock %}
+{% block content %}
+{% from "macros.html" import defcon_badge %}
+<section class="band">
+  <h1>{{ checks|length }} checks, 100 points</h1>
+  <p class="lead">Each check is worth points according to how much it protects visitors. We check the home page and up to 4 pages it links to, and a check that passes on half the pages earns half its points. HSTS also earns less if it lasts under a year: half from 30 days, nothing below that. A theatre's score is the average of its sites.</p>
+  <p>Built for NCSC problem book CC3: meaningful measures of cyber security.</p>
+</section>
+
+<section class="band cream">
+  <h2>The checks</h2>
+  <div class="scroll">
+    <table class="t wide">
+      <thead><tr><th scope="col">Points</th><th scope="col">Defence</th><th scope="col">Why it matters</th></tr></thead>
+      <tbody>
+      {% for c in checks %}<tr><td class="score">{{ c.points }}</td><th scope="row">{{ c.name }}</th><td class="detail">{{ c.why }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band">
+  <h2>DEFCON ratings</h2>
+  <p>Scores map onto the Cold War alert scale: DEFCON 5 is peacetime, DEFCON 1 is the most severe.</p>
+  <div class="scroll">
+    <table class="t">
+      <thead><tr><th scope="col">Score</th><th scope="col">Rating</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">90–100</th><td>{{ defcon_badge(90) }}</td></tr>
+        <tr><th scope="row">75–89</th><td>{{ defcon_badge(75) }}</td></tr>
+        <tr><th scope="row">60–74</th><td>{{ defcon_badge(60) }}</td></tr>
+        <tr><th scope="row">40–59</th><td>{{ defcon_badge(40) }}</td></tr>
+        <tr><th scope="row">0–39</th><td>{{ defcon_badge(0) }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band dark notes">
+  <div><h2>Passive only</h2><p>Up to 5 normal page visits per site, the same as a browser makes, plus a lookup of public email records. We skip any page a site's robots.txt asks automated visitors to avoid. No port scans and no probing.</p></div>
+  <div><h2>Known limits</h2><p>Headers stand in for security; they don't prove it. A low score flags missing protections, not a breach.</p></div>
+  <div><h2>Next</h2><p>Monthly reconnaissance to show trends over time, and more theatres.</p></div>
+</section>
+{% endblock %}

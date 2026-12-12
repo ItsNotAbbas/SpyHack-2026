@@ -1,0 +1,75 @@
+{% set app_name = "Iron Curtain" %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · {{ app_name }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@500;700&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('overview') }}">{{ app_name }}</a>
+  <nav class="nav">
+    <a href="{{ url_for('overview') }}" {% if active == 'sectors' %}aria-current="page"{% endif %}>Situation report</a>
+    <a href="{{ url_for('site') }}" {% if active == 'site' %}aria-current="page"{% endif %}>Dossiers</a>
+    <a href="{{ url_for('method') }}" {% if active == 'method' %}aria-current="page"{% endif %}>Field manual</a>
+  </nav>
+</header>
+<p class="hint">Hover over or tap a technical word in bold to see what it means.</p>
+<main>
+{% block content %}{% endblock %}
+</main>
+{% for term, meaning in glossary.items() %}
+<div id="term-{{ loop.index0 }}" class="tip" role="tooltip" popover="manual"><p><strong>{{ term }}:</strong> {{ meaning }}</p></div>
+{% endfor %}
+<script>
+  // Scanning takes a while: show that something is happening.
+  document.querySelectorAll('form').forEach(f => f.addEventListener('submit', () => {
+    const b = f.querySelector('button'); b.disabled = true; b.textContent = b.dataset.busy;
+  }));
+
+  // Make every glossary word on the page hoverable. Links, buttons and addresses are left alone.
+  const numbers = {{ word_numbers|tojson }}, pattern = new RegExp({{ word_pattern|tojson }}, 'g');
+  const walker = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT), texts = [];
+  while (walker.nextNode()) {
+    if (!walker.currentNode.parentElement.closest('a, button, .tip, .pages, .site-name')) texts.push(walker.currentNode);
+  }
+  texts.forEach(text => {
+    const pieces = text.data.split(pattern);  // every second piece is a glossary word
+    if (pieces.length === 1) return;
+    text.replaceWith(...pieces.map((piece, i) => {
+      if (i % 2 === 0) return piece;
+      const word = document.createElement('span');
+      word.className = 'has-tip term';
+      word.tabIndex = 0;
+      word.setAttribute('role', 'button');
+      word.setAttribute('aria-describedby', 'term-' + numbers[piece]);
+      word.textContent = piece;
+      return word;
+    }));
+  });
+
+  // Popovers sit above everything, so a scrolling table can't cut them off.
+  document.querySelectorAll('.has-tip').forEach(word => {
+    const tip = document.getElementById(word.getAttribute('aria-describedby'));
+    const show = () => {
+      document.querySelectorAll('.tip:popover-open').forEach(t => t.hidePopover());
+      tip.showPopover();
+      const r = word.getBoundingClientRect(), above = r.top - tip.offsetHeight - 6;
+      const furthestRight = document.documentElement.clientWidth - tip.offsetWidth - 20;
+      tip.style.left = Math.max(0, Math.min(r.left, furthestRight)) + 'px';
+      tip.style.top = scrollY + (above > 0 ? above : r.bottom + 6) + 'px';
+    };
+    const hide = () => tip.hidePopover();
+    word.addEventListener('mouseenter', show);
+    word.addEventListener('mouseleave', hide);
+    word.addEventListener('focus', show);
+    word.addEventListener('blur', hide);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  });
+</script>
+</body>
+</html>

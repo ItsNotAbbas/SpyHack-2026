@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ report.host ~ ' · ' if report else '' }}Dossier{% endblock %}
+{% block content %}
+{% from "macros.html" import check_form %}
+{{ check_form(target, 'band dark') }}
+
+{% if report and report.error %}
+<section class="band"><h1 class="site-name">Contact lost: {{ report.host }}</h1><p class="lead">{{ report.error }}</p></section>
+{% elif report %}
+{% set exposed = report.checks|rejectattr('passed')|list|length %}
+{% set d = defcon(report.score) %}
+{% set statuses = {
+  'pass': ('Defended', 'Every page we checked passes, so this defence earns all its points.'),
+  'part': ('Partly', 'Some pages fail, or the protection is weaker than it should be, so this defence earns some of its points. "What we saw" says why.'),
+  'fail': ('Exposed', 'This defence earns no points, usually because it\'s missing or too weak to help. For HTTPS, a failing home page is enough. For login cookies, any failing page is enough.'),
+} %}
+<article>
+  <header class="band dossier-head">
+    <div class="dossier-title">
+      <a href="{{ url_for('overview') }}">← Back to situation report</a>
+      <h1 class="site-name">{{ report.host }}</h1>
+      <p>File SH/{{ report.scanned_at[:10] }}. Theatre: {{ report.sector or 'unassigned' }}. Source: passive reconnaissance.</p>
+    </div>
+    <div class="stamp" aria-hidden="true">Classified</div>
+  </header>
+
+  <div class="report-top">
+    <section class="verdict {% if report.score < 60 %}red{% else %}dark{% endif %}">
+      <h2>Assessment</h2>
+      <span class="huge">{{ report.score }}</span>
+      <span class="verdict-line">DEFCON {{ d.level }}: {{ d.label }}</span>
+      <p><strong>{{ exposed }} of {{ report.checks|length }}</strong> defences are missing or only partly in place.</p>
+      {% if sector_avg is not none %}
+      <p>{{ (report.score - sector_avg)|abs }} points {{ 'above' if report.score >= sector_avg else 'below' }} the average for {{ report.sector }} ({{ sector_avg }}).</p>
+      {% endif %}
+    </section>
+
+    <section class="cream countermeasures">
+      <h2>Recommended countermeasures</h2>
+      {% if report.fixes %}
+      <p>Most points first. Applying {{ 'all ' ~ report.fixes|length if report.fixes|length > 1 else 'it' }} would raise this site to DEFCON 5 (100/100).</p>
+      <ol class="fixes">
+        {% for f in report.fixes %}
+        <li><span class="plus">+{{ f.points }}</span><div><p><strong>{{ f.fix }}</strong></p><p>{{ f.why }}</p></div></li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p>None needed. Every defence is in place.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="band">
+    <h2>Defences and vulnerabilities</h2>
+    <p>Hover over or tap a defence or its status to see what it means.</p>
+    <div class="scroll">
+      <table class="t wide">
+        <thead><tr><th scope="col">Defence</th><th scope="col">Status</th><th scope="col">Points</th><th scope="col">What we saw</th></tr></thead>
+        <tbody>
+        {% for c in report.checks %}
+          <tr><th scope="row">
+            <button type="button" class="has-tip tip-name" aria-describedby="why-{{ c.id }}">{{ c.name }}</button>
+            <div id="why-{{ c.id }}" class="tip" role="tooltip" popover="manual">
+              <p>{{ c.why }}</p>
+              <p><strong>Without it:</strong> {{ risks[c.id] }}</p>
+            </div>
+          </th>
+          {% set status = 'pass' if c.passed else 'part' if c.earned else 'fail' %}
+          <td><button type="button" class="has-tip {{ status }}" aria-describedby="status-{{ status }}">{{ statuses[status][0] }}</button></td>
+          <td>{{ c.earned }}&nbsp;/&nbsp;{{ c.points }}</td>
+          <td class="detail">{{ c.detail }}</td></tr>
+        {% endfor %}
+        </tbody>
+        <tfoot><tr><th scope="row">Total</th><td></td><td><strong>{{ report.score }}&nbsp;/&nbsp;100</strong></td><td></td></tr></tfoot>
+      </table>
+    </div>
+    {% for status, (name, meaning) in statuses.items() %}
+    <div id="status-{{ status }}" class="tip" role="tooltip" popover="manual"><p>{{ meaning }}</p></div>
+    {% endfor %}
+    <h3 class="pages-title">Key</h3>
+    <dl class="key">
+      {% for status, (name, meaning) in statuses.items() %}
+      <dt><span class="{{ status }}">{{ name }}</span></dt><dd>{{ meaning }}</dd>
+      {% endfor %}
+    </dl>
+    <h3 class="pages-title">Pages checked: {{ report.pages|length }}</h3>
+    <ul class="pages">{% for p in report.pages %}<li>{{ p }}</li>{% endfor %}</ul>
+    {% if report.pages|length == 1 %}<p>We found no other pages we could check, so this score is for the home page only.</p>{% endif %}
+    <p>End of file. Scanned {{ report.scanned_at }} with normal page visits, the same as a browser makes, plus a lookup of public email records.</p>
+  </section>
+</article>
+{% else %}
+<section class="band"><h1 class="site-name">Name a target above</h1><p class="lead">We visit the home page and up to 4 pages it links to, the same as a browser would. Private and local addresses are refused.</p></section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% macro defcon_badge(score) %}{% set d = defcon(score) %}<span class="defcon d{{ d.level }}">DEFCON {{ d.level }}: {{ d.label }}</span>{% endmacro %}
+
+{% macro check_form(target='', band='') %}
+<form class="check-form {{ band }}" method="get" action="{{ url_for('site') }}">
+  <div class="field">
+    <label for="site-url">Check any website</label>
+    <input id="site-url" name="url" type="text" inputmode="url" autocomplete="off" placeholder="example.gov.uk" value="{{ target }}" required>
+  </div>
+  <input type="hidden" name="rescan" value="1">
+  <button type="submit" class="btn" data-busy="Investigating…">Investigate</button>
+</form>
+{% endmacro %}

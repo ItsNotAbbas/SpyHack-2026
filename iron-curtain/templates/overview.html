@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Situation report{% endblock %}
+{% block content %}
+{% from "macros.html" import check_form %}
+<section class="band hero">
+  <div class="hero-text">
+    <h1>Who left the door open?</h1>
+    {% if s %}
+    <p class="lead">We checked {{ s.scanned }} UK public-sector websites for {{ s.check_rows|length }} basic protections. The average score is {{ s.avg }} out of 100.</p>
+    {% else %}
+    <p class="lead">No intelligence yet. Add sites to <code>sites.csv</code>, then run <code>scanner.py</code>.</p>
+    {% endif %}
+    {{ check_form() }}
+  </div>
+  <svg class="hero-art" viewBox="0 0 420 420" role="img" aria-label="A browser window with an open door in it and a figure in a hat standing in the doorway">
+    <circle cx="210" cy="210" r="200" fill="#C0201A"/>
+    <!-- Browser window -->
+    <rect x="50" y="80" width="320" height="250" fill="#17130C"/>
+    <rect x="64" y="122" width="292" height="194" fill="#FFF4D0"/>
+    <circle cx="76" cy="101" r="7" fill="#C0201A"/>
+    <circle cx="98" cy="101" r="7" fill="#F2B705"/>
+    <circle cx="120" cy="101" r="7" fill="#FFF4D0"/>
+    <rect x="142" y="92" width="214" height="18" fill="#FFF4D0"/>
+    <path d="M82 146h62v14h-62z M82 172h62v6h-62z M82 188h46v6h-46z M82 204h56v6h-56z M290 172h48v6h-48z M290 188h36v6h-36z M290 204h44v6h-44z" fill="#17130C"/>
+    <!-- Doorway, figure, then the door in front -->
+    <rect x="158" y="140" width="118" height="190" fill="#17130C"/>
+    <rect x="168" y="150" width="98" height="180" fill="#F2B705"/>
+    <g transform="translate(243 330) scale(.764)" fill="#17130C">
+      <path d="M-25 0 L-19 -130 Q0 -150 18 -130 L26 0 Z"/>
+      <circle cy="-162" r="15"/>
+      <path d="M-14 -172 V-186 Q0 -196 14 -186 V-172 Z"/>
+      <ellipse cy="-172" rx="28" ry="6"/>
+    </g>
+    <path d="M168 150 L216 172 V356 L168 330 Z" fill="#17130C"/>
+    <circle cx="206" cy="262" r="5" fill="#F2B705"/>
+  </svg>
+</section>
+
+{% if s %}
+<section class="theatres" aria-label="Average score by theatre, best first">
+  {% for row in s.sector_rows %}
+  {% set d = defcon(row.avg) %}
+  <div class="theatre{% if not loop.first and row.avg < loop.previtem.avg and loop.last %} lowest{% endif %}">
+    <h2>{{ row.name }}</h2>
+    <span class="huge">{{ row.avg }}</span>
+    <span class="verdict-line">DEFCON {{ d.level }}: {{ d.label }}</span>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="band split">
+  <div class="gap">
+    <span class="huge">{{ s.gap_pct }}%</span>
+    <p class="lead"><strong>{{ s.gap_text }}, the most common weakness.</strong></p>
+    <p>Why it matters: {{ s.gap_why[:1]|lower }}{{ s.gap_why[1:] }}</p>
+  </div>
+  <div class="main-col">
+    <h2>Most exposed</h2>
+    <div class="scroll">
+      <table class="t">
+        <thead><tr><th scope="col">Score</th><th scope="col">Site</th><th scope="col">First countermeasure</th></tr></thead>
+        <tbody>
+        {% for site in s.lowest %}
+          <tr><td class="score">{{ site.score }}</td>
+          <th scope="row"><a href="{{ url_for('site', url=site.host) }}">{{ site.host }}</a></th>
+          <td>{{ site.fixes[0].fix if site.fixes else 'None needed' }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band cream">
+  <h2>Defences by theatre</h2>
+  <p>Share of sites passing each check on every page we visited. Red bars are below 50%.</p>
+  <div class="scroll">
+    <table class="t wide">
+      <thead><tr><th scope="col">Defence</th>{% for name in s.sectors %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in s.check_rows %}
+        <tr><th scope="row">{{ row.name }}</th>
+        {% for rate in row.rates %}
+          <td><div class="cell-bar"><span>{{ rate }}%</span><div class="bar"><div class="fill {% if rate < 50 %}low{% endif %}" style="width: {{ rate }}%"></div></div></div></td>
+        {% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="band dark">
+  <h2>Why every point matters</h2>
+  <p class="lead">Each check closes a different door, so a strong score in one doesn't make up for a gap in another. The more harm a gap can do, the more points it's worth.</p>
+  <ol class="reasons">
+    {% for c in checks %}
+    <li>
+      <span class="reason-points">{{ c.points }}<small> points</small></span>
+      <h3>{{ c.name }}</h3>
+      <p>{{ c.why }}</p>
+      <p><strong>Without it:</strong> {{ c.risk }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+  <p>A score of 100 means these basics are in place. It doesn't prove a site can't be hacked.</p>
+</section>
+
+{% if s %}
+<footer class="band foot">
+  <p>Scanned {{ data.scanned_at }}. Passive only: normal visits to the home page and up to 4 pages it links to, plus a lookup of public email records.</p>
+  {% for site in s.failed %}<p>Contact lost with {{ site.host }}. {{ site.error }}</p>{% endfor %}
+</footer>
+{% endif %}
+{% endblock %}
