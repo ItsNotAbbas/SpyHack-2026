@@ -47,7 +47,10 @@
     return { utc: isoZ(d), lat: s.lat, lon: s.lon, refraction: s.refraction };
   }
   const mission = stateFrom(DEMO.observation, DEMO.constellations); // shared: Observatory + Encryption
-  const recipient = stateFrom(DEMO.observation, DEMO.constellations); // Decryption (independent)
+  // Decryption starts empty: it is filled only by the user, the Transfer button, or a mission's Open button.
+  const blankState = () => ({ date: '', time: '', tz: 0, lat: NaN, lon: NaN, refraction: false, ids: new Set() });
+  const recipient = blankState();
+  const copyState = (s) => ({ ...s, ids: new Set(s.ids) });
 
   /* ---------- reusable parameter form ---------- */
   function paramForm(root, state, onChange) {
@@ -55,15 +58,17 @@
     root.innerHTML = `
       <label class="f">Constellations (one or more)</label>
       <div class="chips">${CONSTELLATIONS.map((c) => `<button type="button" class="chip" data-id="${c.id}" aria-pressed="false" title="${esc(c.note)}"><b>${c.id}</b>${esc(c.name)}</button>`).join('')}</div>
-      <div class="fgrid" style="margin-top:14px">
+      <div class="fgrid3">
         <div><label class="f" for="${id}-date">Date</label><input type="date" id="${id}-date" min="0001-01-01" max="9999-12-31"></div>
         <div><label class="f" for="${id}-time">Time</label><input type="time" id="${id}-time" step="1"></div>
-        <div class="full"><label class="f" for="${id}-tz">Entry time zone</label><select id="${id}-tz">${ZONES.map((m) => `<option value="${m}">${zoneLabel(m)}</option>`).join('')}</select></div>
-        <div class="full"><label class="f" for="${id}-site">Site preset</label><select id="${id}-site"><option value="">Custom coordinates</option>${SITES.map(([n], i) => `<option value="${i}">${esc(n)}</option>`).join('')}</select></div>
-        <div><label class="f" for="${id}-lat">Latitude ° (N +)</label><input type="number" id="${id}-lat" step="0.0001" min="-90" max="90"></div>
-        <div><label class="f" for="${id}-lon">Longitude ° (E +)</label><input type="number" id="${id}-lon" step="0.0001" min="-180" max="180"></div>
+        <div><label class="f" for="${id}-tz">Zone</label><select id="${id}-tz">${ZONES.map((m) => `<option value="${m}">${zoneLabel(m).replace(' (canonical)', '')}</option>`).join('')}</select></div>
       </div>
-      <label class="check"><input type="checkbox" id="${id}-refr"> Atmospheric refraction <span class="muted">(Saemundsson, 10 °C · 1010 hPa)</span></label>
+      <div class="fgrid3 loc">
+        <div><label class="f" for="${id}-site">Site</label><select id="${id}-site"><option value="">Custom</option>${SITES.map(([n], i) => `<option value="${i}">${esc(n)}</option>`).join('')}</select></div>
+        <div><label class="f" for="${id}-lat">Lat ° N</label><input type="number" id="${id}-lat" step="0.0001" min="-90" max="90"></div>
+        <div><label class="f" for="${id}-lon">Lon ° E</label><input type="number" id="${id}-lon" step="0.0001" min="-180" max="180"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="${id}-refr"> Atmospheric refraction</label>
       <div class="canon" id="${id}-canon"></div>`;
     const el = (k) => $(`#${id}-${k}`);
     const changed = () => onChange();
@@ -85,10 +90,10 @@
       el('refr').checked = state.refraction;
       const si = SITES.findIndex((s) => s[1] === state.lat && s[2] === state.lon); if (el('site') !== document.activeElement) el('site').value = si < 0 ? '' : si;
       const canon = el('canon');
+      if (!state.date && !state.time && !Number.isFinite(state.lat) && !state.ids.size) { canon.textContent = 'Enter the agreed sky.'; return; }
       try {
         const o = A.normalizeObservation(toObs(state));
-        const lst = A.norm360(A.gmstDeg(o.jd) + o.lon);
-        canon.innerHTML = `CANONICAL UTC <b>${o.utc}</b><br>JD <b>${o.jd.toFixed(5)}</b> · LST <b>${fmtHMS(lst)}</b><br>SITE <b>${o.lat.toFixed(4)}°, ${o.lon.toFixed(4)}°</b> · IDS <b>${[...state.ids].sort().join(' · ') || '—'}</b>`;
+        canon.innerHTML = `UTC <b>${o.utc}</b> · LST <b>${fmtHMS(A.norm360(A.gmstDeg(o.jd) + o.lon)).slice(0, 7)}</b>`;
       } catch (e) { canon.innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
     }
     sync();
@@ -108,6 +113,7 @@
     if (view === 'observatory') { drawObservatory(); renderStrip(); }
     if (view === 'analysis') renderAnalysis();
     if (view === 'missions') renderMissions();
+    updateDock();
     window.scrollTo({ top: 0 });
   }
   $$('.nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
@@ -121,7 +127,7 @@
   const activity = [];
   function log(kind, text) {
     activity.unshift({ t: new Date(), kind, text });
-    $('#act-count').textContent = `${activity.length} OPS`;
+    $('#st-ops').textContent = activity.length;
     $('#activity').innerHTML = activity.slice(0, 40).map((a) => `<li><time>${a.t.toISOString().slice(11, 19)}</time><span class="ev-${a.kind}">${esc(a.text)}</span></li>`).join('');
   }
   $('#activity').innerHTML = '<li class="empty">No operations yet. Run the demonstration.</li>';
@@ -227,18 +233,9 @@
   }
   function starInfoHTML(p) {
     const s = p.s;
-    return `<div class="name">${esc(s.name)}</div><div class="bay">${esc(s.bayer)} · ${esc(p.con.name)} · HIP ${s.hip}</div>
-      <div class="kvlist">
-        <div><span>V magnitude</span><b>${s.mag.toFixed(2)}</b></div>
-        <div><span>RA J2000</span><b>${esc(s.raStr.replace(/ /g, ':'))}</b></div>
-        <div><span>Dec J2000</span><b>${esc(s.decStr.replace(/ /g, ':'))}</b></div>
-        <div><span>RA of date</span><b>${fmtHMS(s.raDate)}</b></div>
-        <div><span>Dec of date</span><b>${fmtDMS(s.decDate)}</b></div>
-        <div><span>Hour angle</span><b>${fmtHMS(s.ha)}</b></div>
-        <div><span>Altitude</span><b>${deg(s.alt)}</b></div>
-        <div><span>Azimuth</span><b>${deg(s.az)}</b></div>
-        <div><span>Fingerprint bin</span><b>ALT ${Math.floor(s.alt / FP.STEP.POS)} · AZ ${Math.floor(s.az / FP.STEP.POS)}</b></div>
-      </div>`;
+    return `<b class="amber">${esc(s.name)}</b> ${esc(s.bayer)} · HIP ${s.hip} · mag ${s.mag.toFixed(2)}
+      <span class="sep">|</span> ALT <b>${deg(s.alt, 2)}</b> AZ <b>${deg(s.az, 2)}</b>
+      <span class="sep">|</span> RA ${esc(s.raStr.replace(/ /g, ':'))} Dec ${esc(s.decStr.replace(/ /g, ':'))} <span class="muted">J2000</span>${sky.pinned === p ? ' <span class="muted">· pinned</span>' : ''}`;
   }
   const tip = $('#tooltip');
   $('#sky').addEventListener('mousemove', (e) => {
@@ -291,17 +288,14 @@
   }
   window.addEventListener('resize', () => { if (currentView === 'observatory') { drawObservatory(); renderStrip(); } });
 
-  function renderFp(el, partsEl, fp) {
-    if (!fp) { el.textContent = '—'; partsEl.innerHTML = ''; return; }
-    el.textContent = groupHex(fp.hex);
-    partsEl.innerHTML = fp.parts.map((p) => `<div class="fp-part"><b style="color:${colorOf(p.id)}">${p.id}</b><code>D=${p.hex}</code></div>`).join('');
-  }
+  const showFp = (sel, fp, n = 64) => { $(sel).textContent = fp ? groupHex(fp.hex.slice(0, n)) + (n < 64 ? ' …' : '') : '—'; };
 
-  // Temporal reconstruction strip
+  // Temporal reconstruction strip (rendered only while its fold is open)
   let stripTimer = null;
   function renderStrip() { clearTimeout(stripTimer); stripTimer = setTimeout(renderStripNow, 120); }
+  $('#strip-fold').addEventListener('toggle', renderStrip);
   async function renderStripNow() {
-    if (currentView !== 'observatory') return;
+    if (currentView !== 'observatory' || !$('#strip-fold').open) return;
     const host = $('#strip');
     let base; try { base = A.normalizeObservation(toObs(mission)); } catch { host.innerHTML = '<p class="muted">Fix the observation parameters to reconstruct.</p>'; return; }
     if (!mission.ids.size) { host.innerHTML = '<p class="muted">Select at least one constellation.</p>'; return; }
@@ -332,24 +326,20 @@
     clearTimeout(fpTimer);
     fpTimer = setTimeout(async () => {
       try { sky.fp = await FP.fingerprint(toObs(mission), [...mission.ids]); } catch { sky.fp = null; }
-      renderFp($('#obs-fp'), $('#obs-fp-parts'), sky.fp);
-      if (!lastTrace) renderFp($('#dash-fp'), $('#dash-fp-parts'), sky.fp);
+      showFp('#obs-fp', sky.fp);
+      if (!lastTrace) showFp('#st-fp', sky.fp, 16);
       updateSnapDiff();
     }, 60);
   }
   function renderDashConfig() {
-    let o; try { o = A.normalizeObservation(toObs(mission)); } catch (e) { $('#dash-config').innerHTML = `<div><span>Status</span><b class="bad">${esc(e.message)}</b></div>`; return; }
-    $('#dash-config').innerHTML = `
-      <div><span>UTC</span><b>${o.utc}</b></div>
-      <div><span>Site</span><b>${o.lat.toFixed(4)}°, ${o.lon.toFixed(4)}°</b></div>
-      <div><span>Constellations</span><b>${[...mission.ids].sort().join(' · ') || '—'}</b></div>
-      <div><span>LST</span><b>${fmtHMS(A.norm360(A.gmstDeg(o.jd) + o.lon))}</b></div>
-      <div><span>Refraction</span><b>${o.refraction ? 'ON' : 'OFF'}</b></div>`;
+    let o; try { o = A.normalizeObservation(toObs(mission)); } catch { $('#st-sky').innerHTML = '<span class="bad">invalid</span>'; return; }
+    $('#st-sky').textContent = `${[...mission.ids].sort().join('·') || '—'}  ${o.utc.slice(0, 16).replace('T', ' ')}Z`;
   }
 
   /* ---------- pipeline rendering ---------- */
   function pipe(el, steps) {
-    el.innerHTML = steps.map((s) => `<li class="${s.state || ''}"><b>${esc(s.title)}</b><code>${esc(s.detail || '')}</code></li>`).join('');
+    const short = (d = '') => (d.length > 60 ? d.slice(0, 58) + '…' : d); // full values live in Analysis
+    el.innerHTML = steps.map((s) => `<li class="${s.state || ''}"><b>${esc(s.title)}</b><code>${esc(short(s.detail))}</code></li>`).join('');
   }
   const ENC_STEPS = () => [
     { title: 'Canonicalise observation (UTC)' }, { title: 'Compute sky · precession + sidereal time' }, { title: 'Astronomical fingerprint F' },
@@ -390,9 +380,11 @@
       steps[5] = { ...steps[5], state: 'done', detail: `nonce ${res.package.nonce} · ${res.trace.ctBytes} bytes incl. 128-bit tag` };
       pipe($('#enc-pipe'), steps);
       lastPkg = res.package; showOut();
-      ['#btn-copy', '#btn-download', '#btn-send'].forEach((s) => { $(s).disabled = false; });
+      ['#btn-copy', '#btn-download'].forEach((s) => { $(s).disabled = false; });
+      lastSent = { pkg: res.package, state: copyState(mission), secret: encSecret.value };
+      updateDock();
       lastTrace = { kind: 'ENCRYPT', ok: true, fp: res.trace.fp, keyId: res.trace.keyId, info: res.trace.info, aad: res.trace.aad, pkg: res.package };
-      renderFp($('#dash-fp'), $('#dash-fp-parts'), res.trace.fp);
+      showFp('#st-fp', res.trace.fp, 16);
       log('enc', `ENCRYPT ${includeMetadata ? 'OPEN' : 'SEALED'} · ${ids.sort().join('+')} · F ${res.trace.fp.hex.slice(0, 8)}`);
     } catch (e) {
       const i = steps.findIndex((s) => s.state === 'run'); if (i >= 0) steps[i] = { ...steps[i], state: 'fail', detail: e.message };
@@ -410,7 +402,17 @@
     a.href = URL.createObjectURL(new Blob([C.armor(lastPkg) + '\n'], { type: 'text/plain' }));
     a.download = `astra-dispatch-${nonceHex}.astra`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
-  $('#btn-send').addEventListener('click', () => { setPackageText(C.armor(lastPkg)); go('decrypt'); });
+  // The one explicit hand-off: package, sky and passphrase exactly as they were at encryption time.
+  let lastSent = null;
+  function updateDock() { $('#btn-transfer').hidden = !(lastSent && currentView === 'encrypt'); }
+  $('#btn-transfer').addEventListener('click', () => {
+    setPackageText(C.armor(lastSent.pkg));
+    Object.assign(recipient, copyState(lastSent.state)); forms.dec.sync();
+    decSecret.value = lastSent.secret;
+    pipe($('#dec-pipe'), DEC_STEPS()); idleResult('Transferred: package, sky and passphrase. Press Decrypt.');
+    log('enc', 'TRANSFER · encryption → decryption');
+    go('decrypt');
+  });
 
   /* ---------- decryption terminal ---------- */
   const decPkg = $('#dec-pkg'), decSecret = $('#dec-secret');
@@ -422,16 +424,15 @@
   function setPackageText(t) { decPkg.value = t; summarise(); }
   function summarise() {
     const el = $('#dec-summary');
+    $('#btn-prefill').hidden = true;
     if (!decPkg.value.trim()) { el.innerHTML = ''; return null; }
     try {
       const p = C.parsePackage(decPkg.value);
       const o = p.observation;
-      el.innerHTML = `<div class="kvlist">
-        <div><span>Mode</span><b>${o ? '<span class="tag amber">OPEN · metadata included</span>' : '<span class="tag red">SEALED · reconstruct from memory</span>'}</b></div>
-        <div><span>Suite</span><b>${esc(p.alg.kdf)} ×${esc(p.alg.iter)} · ${esc(p.alg.hkdf)} · ${esc(p.alg.aead)}</b></div>
-        <div><span>Constellations</span><b>${p.constellations ? esc(p.constellations.join(' · ')) : '— withheld —'}</b></div>
-        <div><span>Observation</span><b>${o ? esc(`${o.utc} · ${o.lat}, ${o.lon} · refr ${o.refraction ? 'on' : 'off'}`) : '— withheld —'}</b></div>
-        <div><span>Ciphertext</span><b>${C.unb64(p.ct).length} bytes · nonce ${esc(p.nonce)}</b></div></div>`;
+      $('#btn-prefill').hidden = !(o && p.constellations);
+      el.innerHTML = o
+        ? `<span class="tag amber">OPEN</span> ${esc(p.constellations.join('·'))} · ${esc(o.utc)} · ${esc(o.lat)}, ${esc(o.lon)} · ${C.unb64(p.ct).length} B`
+        : `<span class="tag red">SEALED</span> no sky details inside · ${C.unb64(p.ct).length} B`;
       return p;
     } catch (e) { el.innerHTML = `<div class="err">${esc(e.message)}</div>`; return null; }
   }
@@ -442,9 +443,14 @@
     f.text().then(setPackageText); e.target.value = '';
   });
   $('#btn-prefill').addEventListener('click', () => {
-    const p = summarise(); if (!p) return;
-    if (!p.observation || !p.constellations) { $('#dec-result').className = 'result idle'; $('#dec-result').textContent = 'SEALED package: no reconstruction metadata to prefill. Enter the agreed sky manually.'; return; }
+    const p = summarise(); if (!p || !p.observation) return;
     Object.assign(recipient, stateFrom(p.observation, p.constellations)); forms.dec.sync();
+  });
+  function idleResult(msg) { const r = $('#dec-result'); r.className = 'result idle'; r.textContent = msg; }
+  const IDLE = 'Paste a package, or seal one in Encrypt and press Transfer.';
+  $('#btn-clear').addEventListener('click', () => {
+    setPackageText(''); Object.assign(recipient, blankState()); forms.dec.sync(); decSecret.value = '';
+    pipe($('#dec-pipe'), DEC_STEPS()); idleResult(IDLE);
   });
   $('#btn-tamper').addEventListener('click', () => {
     let p; try { p = C.parsePackage(decPkg.value); } catch { return; }
@@ -512,21 +518,21 @@
   }
 
   /* ---------- dashboard demonstration ---------- */
-  const DEMO_A = ['Agreed sky: ORI · UMA · CAS over Teufelsberg', 'Sky computed for 1983-11-08 23:00:00 UTC', 'Fingerprint F = SHA-256(features)', 'PBKDF2 ×600k + HKDF → AES-256 key', 'AES-256-GCM seal · SEALED package'];
-  const DEMO_B = ['Package received · no sky metadata inside', 'Independent sky reconstruction', 'Fingerprint F′ regenerated', 'Same derivation → AES-256 key', 'GCM tag verified → plaintext'];
+  const DEMO_A = ['Agreed sky: Orion · Great Bear · Cassiopeia', 'Compute sky', 'Fingerprint', 'Derive key', 'Seal (AES-256-GCM)'];
+  const DEMO_B = ['Receive sealed package', 'Rebuild sky from memory', 'Fingerprint', 'Derive key', 'Verify tag · open'];
   const steps = (el, labels) => { el.innerHTML = labels.map((l) => `<li>${esc(l)}<em></em></li>`).join(''); return $$('li', el); };
   const mark = (li, cls, detail) => { li.className = cls; if (detail !== undefined) $('em', li).textContent = detail; };
   const MATRIX = [
-    ['Baseline', 'All parameters as agreed', {}],
-    ['Time', '23:00 → 23:04 UTC (+4 min)', { observation: { ...DEMO.observation, utc: '1983-11-08T23:04:00Z' } }],
-    ['Constellation', 'Cassiopeia → Cygnus', { constellations: ['ORI', 'UMA', 'CYG'] }],
-    ['Location', 'Teufelsberg → Glienicke Bridge (≈11 km)', { observation: { ...DEMO.observation, lat: 52.4134, lon: 13.0901 } }],
-    ['Secret', '"…UNDER CASSIOPEIA" → "…UNDER ANDROMEDA"', { passphrase: 'KESTREL WALTZ UNDER ANDROMEDA' }],
-    ['Ciphertext', 'One bit flipped in transit', { tamper: 'ct' }],
-    ['Header', 'Forged metadata injected (AAD)', { tamper: 'header' }],
+    ['None (baseline)', {}],
+    ['Time +4 min', { observation: { ...DEMO.observation, utc: '1983-11-08T23:04:00Z' } }],
+    ['Cassiopeia → Cygnus', { constellations: ['ORI', 'UMA', 'CYG'] }],
+    ['Site moved ≈11 km', { observation: { ...DEMO.observation, lat: 52.4134, lon: 13.0901 } }],
+    ['Wrong passphrase', { passphrase: 'KESTREL WALTZ UNDER ANDROMEDA' }],
+    ['1 ciphertext bit flipped', { tamper: 'ct' }],
+    ['Forged header (AAD)', { tamper: 'header' }],
   ];
   function renderMatrix() {
-    $('#matrix-body').innerHTML = MATRIX.map(([t, w]) => `<tr><td>${t}</td><td>${esc(w)}</td><td class="fpmini">—</td><td class="res wait">PENDING</td></tr>`).join('');
+    $('#matrix-body').innerHTML = MATRIX.map(([t]) => `<tr><td>${esc(t)}</td><td class="fpmini">—</td><td class="res wait">·</td></tr>`).join('');
   }
   renderMatrix();
   steps($('#steps-a'), DEMO_A); steps($('#steps-b'), DEMO_B);
@@ -535,69 +541,61 @@
     const btn = $('#btn-demo'); btn.disabled = true; btn.textContent = 'Running…';
     $('#demo-reveal').hidden = true; renderMatrix();
     const la = steps($('#steps-a'), DEMO_A), lb = steps($('#steps-b'), DEMO_B);
-    const dot = $('#transit-dot'); dot.classList.remove('go'); $('#transit-armor').textContent = ''; $('#transit-label').textContent = 'AWAITING DISPATCH';
+    const dot = $('#transit-dot'); dot.classList.remove('go'); $('#transit-label').textContent = 'AWAITING DISPATCH';
     const { observation: obs, constellations: ids, passphrase, plaintext } = DEMO;
     try {
-      mark(la[0], 'done', `${ids.join(' · ')} · ${obs.lat}° N ${obs.lon}° E`); await sleep(250);
+      mark(la[0], 'done'); await sleep(250);
       mark(la[1], 'run'); const fp = await FP.fingerprint(obs, ids); await sleep(300);
-      mark(la[1], 'done', `LST ${fmtHMS(fp.sky.lst)} · ${fp.parts.reduce((n, p) => n + p.stars.length, 0)} stars`);
-      mark(la[2], 'done', groupHex(fp.hex).slice(0, 35) + '…'); await sleep(250);
+      mark(la[1], 'done', `LST ${fmtHMS(fp.sky.lst).slice(0, 7)}`);
+      mark(la[2], 'done', `${fp.hex.slice(0, 16)}…`); await sleep(250);
       mark(la[3], 'run');
       const enc = await C.encrypt({ plaintext, passphrase, observation: obs, constellations: ids, includeMetadata: false });
       demoPkg = enc.package;
-      mark(la[3], 'done', `key ID ${enc.trace.keyId}`);
-      mark(la[4], 'done', `${enc.trace.ctBytes} B · nonce ${enc.package.nonce}`);
+      mark(la[3], 'done', `key ${enc.trace.keyId.slice(0, 8)}`);
+      mark(la[4], 'done', `${enc.trace.ctBytes} bytes`);
       log('enc', `DEMO · Agent A sealed dispatch · F ${fp.hex.slice(0, 8)}`);
-      $('#transit-label').textContent = 'IN TRANSIT · SEALED · NO METADATA';
-      $('#transit-armor').textContent = C.armor(demoPkg); void dot.offsetWidth; dot.classList.add('go'); await sleep(1450);
-      mark(lb[0], 'done', 'observation: null · constellations: null'); await sleep(250);
+      $('#transit-label').textContent = 'SEALED · IN TRANSIT';
+      void dot.offsetWidth; dot.classList.add('go'); await sleep(1450);
+      mark(lb[0], 'done'); await sleep(250);
       mark(lb[1], 'run'); const fp2 = await FP.fingerprint({ ...obs }, [...ids].reverse()); await sleep(300);
-      mark(lb[1], 'done', `LST ${fmtHMS(fp2.sky.lst)} · from memorised parameters`);
-      mark(lb[2], fp2.hex === fp.hex ? 'done' : 'fail', `${groupHex(fp2.hex).slice(0, 35)}… ${fp2.hex === fp.hex ? '✓ identical' : '✕'}`);
+      mark(lb[1], 'done', `LST ${fmtHMS(fp2.sky.lst).slice(0, 7)}`);
+      mark(lb[2], fp2.hex === fp.hex ? 'done' : 'fail', `${fp2.hex.slice(0, 16)}… ${fp2.hex === fp.hex ? '✓ match' : '✕'}`);
       mark(lb[3], 'run');
       const dec = await C.decrypt({ package: C.armor(demoPkg), passphrase, observation: obs, constellations: ids });
-      mark(lb[3], 'done', `key ID ${dec.trace.keyId} ${dec.trace.keyId === enc.trace.keyId ? '✓' : ''}`);
-      mark(lb[4], 'done', 'authentic · integrity verified');
+      mark(lb[3], 'done', `key ${dec.trace.keyId.slice(0, 8)} ${dec.trace.keyId === enc.trace.keyId ? '✓' : ''}`);
+      mark(lb[4], 'done');
       $('#demo-reveal').hidden = false; typewrite($('#demo-plain'), dec.plaintext);
       log('ok', 'DEMO · Agent B decrypted dispatch');
       lastTrace = { kind: 'DECRYPT', ok: true, fp: dec.trace.fp, keyId: dec.trace.keyId, info: dec.trace.info, aad: dec.trace.aad, pkg: demoPkg };
-      renderFp($('#dash-fp'), $('#dash-fp-parts'), dec.trace.fp);
+      showFp('#st-fp', dec.trace.fp, 16);
       await sleep(600);
       await runMatrix(fp.hex);
     } catch (e) {
       log('bad', `DEMO error: ${e.message}`);
-    } finally { btn.disabled = false; btn.textContent = '▶ Run demonstration again'; }
+    } finally { btn.disabled = false; btn.textContent = '▶ Run again'; }
   });
   async function runMatrix(baseHex) {
     const rows = $$('#matrix-body tr');
     for (let i = 0; i < MATRIX.length; i++) {
-      const [, , over] = MATRIX[i], tr = rows[i];
-      tr.classList.add('run'); tr.cells[3].textContent = 'TESTING…';
+      const [, over] = MATRIX[i], tr = rows[i];
+      tr.classList.add('run'); tr.cells[2].textContent = '…';
       let pkg = demoPkg;
       if (over.tamper === 'ct') { const ct = C.unb64(pkg.ct); ct[7] ^= 0x01; pkg = { ...pkg, ct: C.b64(ct) }; }
       if (over.tamper === 'header') pkg = { ...pkg, constellations: ['ORI'] };
       const args = { package: pkg, passphrase: over.passphrase || DEMO.passphrase, observation: over.observation || DEMO.observation, constellations: over.constellations || DEMO.constellations };
       const fp = await FP.fingerprint(args.observation, args.constellations);
-      tr.cells[2].className = `fpmini ${fp.hex === baseHex ? 'same' : 'diff'}`;
-      tr.cells[2].textContent = `${fp.hex.slice(0, 8)} ${fp.hex === baseHex ? '=' : '≠'}`;
+      tr.cells[1].className = `fpmini ${fp.hex === baseHex ? 'same' : 'diff'}`;
+      tr.cells[1].textContent = `${fp.hex.slice(0, 8)} ${fp.hex === baseHex ? '=' : '≠'}`;
       try {
         await C.decrypt(args);
-        tr.cells[3].className = 'res ok'; tr.cells[3].textContent = '✓ DECRYPTED';
+        tr.cells[2].className = 'res ok'; tr.cells[2].textContent = '✓ OPENED';
       } catch (e) {
-        tr.cells[3].className = 'res bad'; tr.cells[3].textContent = e.code === 'AUTH' ? '✕ AUTH FAIL' : `✕ ${e.code}`;
+        tr.cells[2].className = 'res bad'; tr.cells[2].textContent = e.code === 'AUTH' ? '✕ REJECTED' : `✕ ${e.code}`;
       }
       tr.classList.remove('run');
-      log(i ? 'bad' : 'ok', `MATRIX · ${MATRIX[i][0]} · ${tr.cells[3].textContent}`);
+      log(i ? 'bad' : 'ok', `MATRIX · ${MATRIX[i][0]} · ${tr.cells[2].textContent}`);
     }
   }
-  $('#btn-demo-load').addEventListener('click', () => {
-    Object.assign(mission, stateFrom(DEMO.observation, DEMO.constellations));
-    Object.assign(recipient, stateFrom(DEMO.observation, DEMO.constellations));
-    encPlain.value = DEMO.plaintext; encSecret.value = DEMO.passphrase; decSecret.value = DEMO.passphrase;
-    setPackageText(C.armor(demoPkg || DEMO.package));
-    forms.dec.sync(); missionChanged();
-    $('#demo-note').textContent = 'Loaded into Observatory, Encryption and Decryption terminals.';
-  });
 
   /* ---------- analysis ---------- */
   function keyTreeSVG(fp, iter) {
@@ -640,8 +638,9 @@
         <div class="prose small" style="margin-top:12px"><p>Each constellation contributes a self-contained digest <code>D_c</code>: ${fp.parts.length > 1 ? 'they are combined, with cross-constellation relations, into one composite record. Removing, adding or swapping any constellation changes the composite and therefore F.' : 'select more constellations to see how they combine.'} Quantisation: alt/az ${FP.STEP.POS}°, separations ${FP.STEP.GEOM}°, orientation ${FP.STEP.ORIENT}°, so time resolution is roughly ${(FP.STEP.POS / 0.25 * 60).toFixed(0)} s and spatial resolution roughly ${(FP.STEP.POS * 111).toFixed(1)} km.</p></div></article>
       <article class="panel wide"><div class="panel-h"><h2>3 · Star positions</h2><span class="tag">J2000 → OF DATE → HORIZONTAL</span></div><div class="tbl-wrap"><table class="data">
         <thead><tr><th>Star</th><th>HIP</th><th>RA J2000</th><th>Dec J2000</th><th>RA date</th><th>Dec date</th><th>Alt</th><th>Az</th><th>Vis</th></tr></thead><tbody>${rows}</tbody></table></div></article>
-      ${fp.parts.map((p) => `<article class="panel"><div class="panel-h"><h2>4 · ${p.id} canonical features</h2><span class="tag">${p.lines.length} LINES</span></div><pre class="canonical">${esc(p.canonical)}</pre><div class="fp-part" style="margin-top:8px;grid-template-columns:90px 1fr"><b>SHA-256 →</b><code style="color:${colorOf(p.id)}">${p.hex}</code></div></article>`).join('')}
-      <article class="panel ${fp.parts.length % 2 ? '' : 'wide'}"><div class="panel-h"><h2>5 · Composite record → F</h2></div><pre class="canonical">${esc(fp.composite)}</pre><div class="panel-h sub"><h2>Fingerprint F</h2></div><div class="fp-block">${groupHex(fp.hex)}</div></article>
+      <article class="panel"><div class="panel-h"><h2>4 · Canonical features per constellation</h2></div>
+        ${fp.parts.map((p) => `<details class="feat"><summary><b style="color:${colorOf(p.id)}">${p.id}</b> ${p.lines.length} lines → <code>${p.hex.slice(0, 24)}…</code></summary><pre class="canonical">${esc(p.canonical)}</pre></details>`).join('')}</article>
+      <article class="panel"><div class="panel-h"><h2>5 · Composite record → F</h2></div><pre class="canonical">${esc(fp.composite)}</pre><div class="panel-h sub"><h2>Fingerprint F</h2></div><div class="fp-block">${groupHex(fp.hex)}</div></article>
       <article class="panel"><div class="panel-h"><h2>6 · Key derivation</h2></div><div class="kvlist">
         <div><span>Stretch</span><b>PBKDF2-HMAC-SHA256 · ${pkg ? pkg.alg.iter.toLocaleString('en') : C.DEFAULT_ITER.toLocaleString('en')} iter · 32 B</b></div>
         <div><span>Salt (16 B, random)</span><b>${pkg ? esc(pkg.salt) : '— (per message)'}</b></div>
@@ -706,7 +705,7 @@
   forms.obs = paramForm($('#form-obs'), mission, missionChanged);
   forms.enc = paramForm($('#form-enc'), mission, missionChanged);
   forms.dec = paramForm($('#form-dec'), recipient, () => forms.dec.sync());
-  setPackageText(C.armor(DEMO.package));
+  idleResult(IDLE);
   const nStars = CONSTELLATIONS.reduce((n, c) => n + c.stars.length, 0);
   $('#rail-cat').textContent = `${CONSTELLATIONS.length} CONST · ${nStars} STARS`;
   missionChanged();
@@ -715,7 +714,6 @@
 
   const sys = (rows) => { $('#sys-status').innerHTML = rows.map(([k, v, c]) => `<div><span>${k}</span><b class="${c || ''}">${v}</b></div>`).join(''); };
   const hasCrypto = !!(window.crypto && crypto.subtle);
-  $('#pill-crypto').innerHTML = `<i class="dot ${hasCrypto ? 'ok' : 'bad'}"></i>WEBCRYPTO ${hasCrypto ? 'READY' : 'MISSING'}`;
   const baseRows = [['Catalogue', `${nStars} stars · Hipparcos J2000`], ['Constellations', `${CONSTELLATIONS.length} bundled locally`], ['Network calls', '0 · CSP connect-src none', 'ok'], ['Crypto provider', hasCrypto ? 'WebCrypto (native)' : 'unavailable', hasCrypto ? 'ok' : 'bad']];
   sys([...baseRows, ['Golden-vector self-test', 'running…']]);
   (async () => { // known-answer test: a package generated by Node.js must open here, with an identical fingerprint
@@ -724,9 +722,11 @@
       const out = await C.decrypt({ package: DEMO.package, passphrase: DEMO.passphrase, observation: DEMO.observation, constellations: DEMO.constellations });
       const ok = fp.hex === DEMO.fingerprint && out.plaintext === DEMO.plaintext;
       $('#pill-selftest').innerHTML = `<i class="dot ${ok ? 'ok' : 'bad'}"></i>SELF-TEST ${ok ? 'PASS' : 'FAIL'}`;
+      $('#st-self').innerHTML = ok ? '<span class="ok">PASS</span> Node ≡ browser' : '<span class="bad">FAIL</span>';
       sys([...baseRows, ['Golden-vector self-test', ok ? 'PASS · Node.js ≡ this browser' : 'FAIL · fingerprint mismatch', ok ? 'ok' : 'bad'], ['Fingerprint algorithm', FP.VERSION]]);
     } catch (e) {
       $('#pill-selftest').innerHTML = '<i class="dot bad"></i>SELF-TEST FAIL';
+      $('#st-self').innerHTML = '<span class="bad">FAIL</span>';
       sys([...baseRows, ['Golden-vector self-test', `FAIL · ${esc(e.message)}`, 'bad']]);
     }
   })();
