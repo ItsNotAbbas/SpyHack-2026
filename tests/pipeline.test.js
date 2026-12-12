@@ -105,3 +105,17 @@ test('unicode plaintext and passphrase round-trip (NFC normalised)', async () =>
   const out = await C.decrypt({ package: pkg, passphrase: 'Café', observation: OBS, constellations: ['LYR'] });
   assert.strictEqual(out.plaintext, msg);
 });
+
+test('numbers-station groups round-trip and catch copying errors', async () => {
+  const { package: pkg } = await C.encrypt({ plaintext: MSG, passphrase: SECRET, observation: OBS, constellations: IDS, iterations: ITER });
+  const groups = C.toNumbers(pkg);
+  assert.match(groups, /^\d{5}( \d{5}|\n\d{5})+$/);
+  assert.deepStrictEqual(C.parsePackage(groups), C.parsePackage(pkg));
+  assert.strictEqual((await C.decrypt({ package: groups, passphrase: SECRET, observation: OBS, constellations: IDS })).plaintext, MSG);
+  const digits = groups.replace(/\s/g, '');
+  const wrong = digits.slice(0, 20) + ((Number(digits[20]) + 1) % 10) + digits.slice(21);
+  const swapped = digits.slice(0, 30) + digits[31] + digits[30] + digits.slice(32);
+  assert.throws(() => C.parsePackage(wrong), (e) => e.code === 'FORMAT' && /Check group/.test(e.message));
+  if (digits[30] !== digits[31]) assert.throws(() => C.parsePackage(swapped), (e) => e.code === 'FORMAT');
+  assert.throws(() => C.parsePackage(digits.slice(0, -1)), (e) => e.code === 'FORMAT');
+});

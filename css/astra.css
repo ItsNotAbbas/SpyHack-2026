@@ -287,3 +287,33 @@ pre.canonical .hl { color: var(--amber2); }
 .journey li { padding: 9px 12px; border-left: 2px solid var(--line2); font-size: 13px; color: var(--ink2); animation: fade .4s; }
 .journey li.ok { border-color: var(--green); } .journey li.bad { border-color: var(--red); color: #f1a69f; } .journey li.warn { border-color: var(--amber); }
 @media (max-width: 1100px) { .mgrid, .mencgrid, .satchel { grid-template-columns: 1fr; } }
+
+/* numbers station */
+#enc-out .tx { color: var(--bg); background: var(--amber); border-radius: 2px; }
+#enc-out .sent { color: var(--ink3); }
+
+/* celestial navigation */
+.nav-grid { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); align-items: start; }
+.navrow { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; margin-top: 10px; }
+.practice { margin: 12px 0 4px; padding: 10px; border: 1px dashed var(--line2); border-radius: 3px; }
+#nav-map { width: 100%; display: block; border: 1px solid var(--line); border-radius: 3px; cursor: pointer; margin-bottom: 12px; }
+.fixline { margin: 4px 0; color: var(--ink); }
+@media (max-width: 1100px) { .nav-grid { grid-template-columns: 1fr; } }
+
+/* dossier: courier orders as a typed, stamped, redacted file */
+.dossier { position: relative; overflow: hidden; background: linear-gradient(180deg, #d9c9a3, #cdbb92); color: #2a2418; border-color: #a8956a;
+  font-family: "Courier Prime", "Courier New", Courier, monospace; box-shadow: inset 0 0 40px rgba(90, 70, 30, .25); }
+.dossier .panel-h h2 { color: #5a1e14; }
+.dossier .role, .dossier .brief, .dossier .kv dd { color: #2a2418; font-family: inherit; }
+.dossier .role b { color: #000; }
+.dossier .kv dt { color: #6b5a3a; }
+.dossier .dispatch { background: #efe4c8; border-color: #a8956a; color: #1d1a12; font-family: inherit; font-size: 12.5px; }
+.dossier .fileno { font: 10.5px "Courier New", monospace; letter-spacing: .12em; color: #6b5a3a; margin-bottom: 6px; padding-right: 160px; }
+.stamp { position: absolute; font: 700 15px "Courier New", monospace; letter-spacing: .2em; color: rgba(170, 30, 25, .78); border: 3px double rgba(170, 30, 25, .7);
+  padding: 3px 10px; transform: rotate(-9deg); pointer-events: none; mix-blend-mode: multiply; }
+.stamp.top { top: 14px; right: 14px; }
+.stamp.eyes { bottom: 18px; right: 16px; transform: rotate(6deg); font-size: 11px; }
+.redact { background: #111; color: transparent; border-radius: 1px; padding: 0 3px; transition: background .9s ease, color .9s ease; user-select: none; }
+.redact code { color: transparent; }
+.declassified .redact { background: transparent; color: #8a1d14; user-select: auto; }
+.declassified .redact code { color: #8a1d14; font-weight: 700; }

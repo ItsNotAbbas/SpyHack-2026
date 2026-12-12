@@ -31,8 +31,9 @@
       <li><button data-view="dashboard" class="active"><span>01</span>Dashboard</button></li>
       <li><button data-view="encrypt"><span>02</span>Observe &amp; Encrypt</button></li>
       <li><button data-view="decrypt"><span>03</span>Decrypt</button></li>
-      <li><button data-view="analysis"><span>04</span>Analysis</button></li>
-      <li><button data-view="missions"><span>05</span>Missions</button></li>
+      <li><button data-view="navigate"><span>04</span>Navigate</button></li>
+      <li><button data-view="analysis"><span>05</span>Analysis</button></li>
+      <li><button data-view="missions"><span>06</span>Missions</button></li>
     </ul>
     <div class="rail-foot">
       <div class="kv"><span>NETWORK</span><b class="ok">NONE REQUIRED</b></div>
@@ -143,12 +144,13 @@
           </article>
           <article class="panel" id="enc-result">
             <div class="panel-h"><h2>Package</h2>
-              <div class="seg" role="tablist"><button class="on" data-fmt="armor">ARMOR</button><button data-fmt="json">JSON</button></div>
+              <div class="seg" role="tablist"><button class="on" data-fmt="armor">ARMOR</button><button data-fmt="json">JSON</button><button data-fmt="numbers" title="Five-figure groups for radio or paper">NUMBERS</button></div>
             </div>
             <pre class="out" id="enc-out">Nothing sealed yet.</pre>
             <div class="row gap">
               <button class="btn small" id="btn-copy" disabled>Copy</button>
               <button class="btn small" id="btn-download" disabled>Export .astra</button>
+              <button class="btn small" id="btn-transmit" disabled title="Read the groups aloud like a shortwave numbers station">▶ Transmit</button>
             </div>
           </article>
         </div>
@@ -166,7 +168,7 @@
           <div class="panel-h"><h2>Package</h2>
             <label class="link file">Import file<input type="file" id="dec-file" accept=".astra,.json,.txt"></label>
           </div>
-          <textarea id="dec-pkg" rows="6" spellcheck="false" placeholder="Paste an ASTRA armored block or JSON package…" aria-label="Encrypted package"></textarea>
+          <textarea id="dec-pkg" rows="6" spellcheck="false" placeholder="Paste an armored block, JSON, or the five-figure groups you copied down…" aria-label="Encrypted package"></textarea>
           <div id="dec-summary" class="pkg-summary"></div>
           <div class="panel-h sub"><h2>Sky</h2><span class="muted small">agreed with the passphrase</span></div>
           <div id="form-dec"></div>
@@ -187,12 +189,40 @@
       </div>
     </section>
 
-    <!-- 04 ANALYSIS -->
+    <!-- 04 NAVIGATE: celestial fix, the "where am I?" half of going dark -->
+    <section class="view" id="view-navigate">
+      <div class="grid nav-grid">
+        <article class="panel">
+          <div class="panel-h"><h2>Sightings</h2><button class="link" id="nav-practice">Practice from a site</button></div>
+          <p class="small muted">No GPS, no signal. Measure how high two or three known stars stand above the horizon (sextant, or a protractor and plumb line), note the UTC time, and ASTRA works out where you are.</p>
+          <div class="fgrid3 two">
+            <div><label class="f" for="nav-date">Date (UTC)</label><input type="date" id="nav-date" min="0001-01-01" max="9999-12-31"></div>
+            <div><label class="f" for="nav-time">Time (UTC)</label><input type="time" id="nav-time" step="1"></div>
+          </div>
+          <div id="nav-rows"></div>
+          <label class="check"><input type="checkbox" id="nav-refr" checked> <span>Altitudes as measured <span class="muted">· ASTRA removes the atmosphere's bending (refraction) for you</span></span></label>
+          <div class="practice" id="nav-practice-box" hidden>
+            <label class="f" for="nav-site">Practice site: ASTRA works out what a sextant would read there</label>
+            <div class="row gap"><select id="nav-site"></select><button class="btn small" id="nav-sim">Measure stars there</button></div>
+          </div>
+          <div class="row gap"><button class="btn primary" id="nav-fix">Take a fix</button></div>
+          <div class="err" id="nav-err" hidden></div>
+        </article>
+        <article class="panel">
+          <div class="panel-h"><h2>Position</h2><span class="muted small mono" id="nav-tag">—</span></div>
+          <canvas id="nav-map" aria-label="World grid with circles of position and the fix"></canvas>
+          <div id="nav-result" class="result idle">Enter sightings and press Take a fix.</div>
+          <p class="small muted">Each altitude puts you somewhere on a circle centred on the spot where that star is directly overhead. Two circles cross at two points; a third star picks the right one. This is the same idea navigators used before satellites.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 05 ANALYSIS -->
     <section class="view" id="view-analysis">
       <div id="analysis"></div>
     </section>
 
-    <!-- 05 MISSIONS -->
+    <!-- 06 MISSIONS -->
     <section class="view" id="view-missions">
       <p class="lede wide-lede">Fictional operations set on real historical dates and places. Each sky is recomputed for that moment from J2000 star positions. The packages were made in Node.js and open in your browser, which checks that both compute identical fingerprints.</p>
       <div class="missions" id="missions"></div>
