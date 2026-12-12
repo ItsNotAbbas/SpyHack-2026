@@ -1,0 +1,13 @@
+{
+  "name": "astra",
+  "version": "1.0.0",
+  "description": "ASTRA — Astronomical Temporal Reconstruction & Authentication (SpyHack 2026 prototype)",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "python -m http.server 8765 --bind 127.0.0.1",
+    "test": "node --test \"tests/*.test.js\"",
+    "build:missions": "node tools/build-missions.js"
+  },
+  "engines": { "node": ">=20" }
+}
