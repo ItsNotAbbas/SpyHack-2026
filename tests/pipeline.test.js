@@ -69,17 +69,17 @@ test('failure matrix: every wrong parameter or tampering fails authentication', 
   await authFails(dec({ passphrase: 'KESTREL WALTZ UNDER ANDROMEDA' }));            // wrong secret
   const ct = C.unb64(pkg.ct); ct[3] ^= 0x01;
   await authFails(dec({ package: { ...pkg, ct: C.b64(ct) } }));                    // ciphertext bit flip
-  await authFails(dec({ package: { ...pkg, observation: { ...pkg.observation, lat: 0 } } })); // header tampered
-  await authFails(dec({ package: { ...pkg, alg: { ...pkg.alg, iter: ITER + 1 } } }));         // KDF param tampered
+  await authFails(dec({ package: { ...pkg, alg: { ...pkg.alg, iter: ITER + 1 } } }));         // header (KDF param) tampered
   assert.strictEqual((await dec({})).plaintext, MSG);
 });
 
-test('sealed packages carry no reconstruction metadata and still decrypt', async () => {
-  const { package: pkg } = await C.encrypt({ plaintext: MSG, passphrase: SECRET, observation: OBS, constellations: IDS, includeMetadata: false, iterations: ITER });
-  assert.strictEqual(pkg.observation, null);
-  assert.strictEqual(pkg.constellations, null);
-  assert.ok(!JSON.stringify(pkg).includes('1983'));
-  assert.strictEqual((await C.decrypt({ package: pkg, passphrase: SECRET, observation: OBS, constellations: IDS })).plaintext, MSG);
+test('packages never carry sky details; injected ones are rejected', async () => {
+  const { package: pkg } = await C.encrypt({ plaintext: MSG, passphrase: SECRET, observation: OBS, constellations: IDS, iterations: ITER });
+  assert.deepStrictEqual(Object.keys(pkg), ['astra', 'alg', 'salt', 'nonce', 'ct']);
+  const text = JSON.stringify(pkg);
+  for (const leak of ['1983', '52.4977', 'ORI', 'UMA', 'CAS', 'refraction']) assert.ok(!text.includes(leak), leak);
+  assert.throws(() => C.parsePackage({ ...pkg, observation: OBS }), (e) => e.code === 'FORMAT' && /sky details/.test(e.message));
+  assert.throws(() => C.parsePackage({ ...pkg, constellations: IDS }), (e) => e.code === 'FORMAT');
 });
 
 test('malformed input is rejected with clear errors, not crashes', async () => {
@@ -89,7 +89,6 @@ test('malformed input is rejected with clear errors, not crashes', async () => {
   fmt('{"astra":2}');
   fmt({ ...pkg, extra: 1 });
   fmt({ ...pkg, alg: { ...pkg.alg, extra: 1 } });
-  fmt({ ...pkg, observation: { ...pkg.observation, note: 'x' } });
   fmt({ ...pkg, nonce: 'AAAA' });
   fmt({ ...pkg, alg: { ...pkg.alg, iter: 10 } });
   fmt({ ...pkg, alg: { ...pkg.alg, aead: 'AES-128-CBC' } });

@@ -68,7 +68,7 @@
         <div><label class="f" for="${id}-lat">Lat ° N</label><input type="number" id="${id}-lat" step="0.0001" min="-90" max="90"></div>
         <div><label class="f" for="${id}-lon">Lon ° E</label><input type="number" id="${id}-lon" step="0.0001" min="-180" max="180"></div>
       </div>
-      <label class="check"><input type="checkbox" id="${id}-refr"> Atmospheric refraction</label>
+      <label class="check"><input type="checkbox" id="${id}-refr"> <span>Atmospheric refraction <span class="muted">· air bends starlight, so stars look slightly higher than they are (about 0.5° at the horizon). Both sides must use the same setting.</span></span></label>
       <div class="canon" id="${id}-canon"></div>`;
     const el = (k) => $(`#${id}-${k}`);
     const changed = () => onChange();
@@ -101,7 +101,7 @@
   }
 
   /* ---------- navigation ---------- */
-  const TITLES = { dashboard: 'Intelligence Dashboard', observatory: 'Astronomical Observatory', encrypt: 'Encryption Terminal', decrypt: 'Decryption Terminal', analysis: 'Cryptographic Analysis', missions: 'Historical Missions' };
+  const TITLES = { dashboard: 'Intelligence Dashboard', encrypt: 'Observe & Encrypt', decrypt: 'Decryption Terminal', analysis: 'Cryptographic Analysis', missions: 'Historical Missions' };
   let currentView = 'dashboard';
   function go(view) {
     currentView = view;
@@ -110,7 +110,7 @@
     const i = Object.keys(TITLES).indexOf(view) + 1;
     $('#crumb').textContent = `${pad(i)} / ${TITLES[view].toUpperCase()}`;
     $('#view-title').textContent = TITLES[view];
-    if (view === 'observatory') { drawObservatory(); renderStrip(); }
+    if (view === 'encrypt') { drawObservatory(); renderStrip(); }
     if (view === 'analysis') renderAnalysis();
     if (view === 'missions') renderMissions();
     updateDock();
@@ -230,7 +230,61 @@
     $('#sky-tag').textContent = `LST ${fmtHMS(sky.current.lst).slice(0, 7)} · ${up}/${tot} SELECTED STARS UP`;
     try { const d = entryDate(mission); $('#scrub').value = d.getUTCHours() * 60 + d.getUTCMinutes(); $('#scrub-label').textContent = `${mission.time.slice(0, 5)} ${mission.tz ? zoneLabel(mission.tz) : 'UTC'}`; } catch { /* invalid date */ }
     updateSnapDiff();
+    renderPhotos();
   }
+
+  /* ---------- real photographs (bundled DSS2 cut-outs, see tools/fetch-photos.js) ---------- */
+  const PH = AstraPhotos.PHOTOS, photoImg = {};
+  const imgOf = (id) => photoImg[id] || (photoImg[id] = Object.assign(new Image(), { onload: renderPhotos, src: PH[id].src }));
+  // Gnomonic projection matching the cut-outs: x east, y north, in degrees.
+  function tanProj(ra, dec, ra0, dec0) {
+    const [a, d, a0, d0] = [ra, dec, ra0, dec0].map((v) => v * D2R);
+    const c = Math.sin(d0) * Math.sin(d) + Math.cos(d0) * Math.cos(d) * Math.cos(a - a0);
+    return { x: Math.cos(d) * Math.sin(a - a0) / c / D2R, y: (Math.cos(d0) * Math.sin(d) - Math.sin(d0) * Math.cos(d) * Math.cos(a - a0)) / c / D2R };
+  }
+  // Clockwise turn that brings the north-up photo to "zenith up", as an observer facing the constellation sees it.
+  function zenithUpAngle(prec, lst, lat, ra, dec) {
+    const p = prec(ra, dec), q = prec(ra, dec + 0.2);
+    const a = A.altAz(lst - p.ra, p.dec, lat), b = A.altAz(lst - q.ra, q.dec, lat);
+    const dAz = ((b.az - a.az + 540) % 360) - 180;
+    return Math.atan2(dAz * Math.cos(a.alt * D2R), b.alt - a.alt);
+  }
+  function renderPhotos() {
+    const host = $('#photos');
+    if (currentView !== 'encrypt') return;
+    let o; try { o = A.normalizeObservation(toObs(mission)); } catch { host.innerHTML = ''; host.dataset.ids = ''; return; }
+    const ids = [...mission.ids];
+    if (host.dataset.ids !== ids.join()) {
+      host.dataset.ids = ids.join();
+      host.innerHTML = ids.map((id) => `<figure class="photo"><canvas data-id="${id}" width="440" height="440" role="img" aria-label="Photograph of ${esc(BY_ID[id].name)}"></canvas>
+        <figcaption><b style="color:${colorOf(id)}">${esc(BY_ID[id].name)}</b><span data-cap="${id}"></span></figcaption></figure>`).join('') || '<p class="muted small">Select a constellation.</p>';
+    }
+    const prec = A.precessor(o.jd), lst = A.norm360(A.gmstDeg(o.jd) + o.lon), lines = $('#photo-lines').checked;
+    for (const id of ids) {
+      const ph = PH[id], img = imgOf(id), cv = $(`canvas[data-id="${id}"]`, host), ctx = cv.getContext('2d'), W = cv.width;
+      const k = (W / 2) / (Math.tan(ph.fov / 2 * D2R) / D2R); // hips2fits puts the image edge at angle fov/2 (checked: overlay within ~1 px)
+      const c = prec(ph.ra, ph.dec), h = A.altAz(lst - c.ra, c.dec, o.lat), up = h.alt > 0;
+      $(`[data-cap="${id}"]`, host).textContent = up ? `alt ${h.alt.toFixed(0)}° · az ${h.az.toFixed(0)}°` : 'below horizon';
+      ctx.clearRect(0, 0, W, W); ctx.save();
+      ctx.beginPath(); ctx.arc(W / 2, W / 2, W / 2 - 1, 0, 2 * Math.PI); ctx.clip();
+      ctx.translate(W / 2, W / 2); ctx.rotate(zenithUpAngle(prec, lst, o.lat, ph.ra, ph.dec));
+      if (img.complete && img.naturalWidth) {
+        ctx.filter = up ? 'brightness(1.7) contrast(1.15)' : 'brightness(0.55) grayscale(1)';
+        ctx.drawImage(img, -W / 2, -W / 2, W, W); ctx.filter = 'none';
+      }
+      if (lines) {
+        const xy = (s) => { const p = tanProj(s.ra, s.dec, ph.ra, ph.dec); return [-p.x * k, -p.y * k]; }; // east is left
+        const st = Object.fromEntries(BY_ID[id].stars.map((s) => [s.key, xy(s)]));
+        ctx.strokeStyle = colorOf(id); ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6;
+        ctx.beginPath(); BY_ID[id].lines.forEach(([u, v]) => { ctx.moveTo(...st[u]); ctx.lineTo(...st[v]); }); ctx.stroke();
+        Object.values(st).forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 9, 0, 2 * Math.PI); ctx.stroke(); });
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+  }
+  $('#photo-lines').addEventListener('change', renderPhotos);
+
   function starInfoHTML(p) {
     const s = p.s;
     return `<b class="amber">${esc(s.name)}</b> ${esc(s.bayer)} · HIP ${s.hip} · mag ${s.mag.toFixed(2)}
@@ -286,7 +340,7 @@
     const bits = sky.snap.fp && sky.fp ? hamming(sky.snap.fp.hex, sky.fp.hex) : '—';
     el.innerHTML = `Snapshot ${esc(sky.snap.label)} → max star shift <b class="amber">${deg(maxMove, 2)}</b> · ${binsChanged}/${n} star bins changed · fingerprint differs in <b class="amber">${bits}/256</b> bits`;
   }
-  window.addEventListener('resize', () => { if (currentView === 'observatory') { drawObservatory(); renderStrip(); } });
+  window.addEventListener('resize', () => { if (currentView === 'encrypt') { drawObservatory(); renderStrip(); } });
 
   const showFp = (sel, fp, n = 64) => { $(sel).textContent = fp ? groupHex(fp.hex.slice(0, n)) + (n < 64 ? ' …' : '') : '—'; };
 
@@ -295,7 +349,7 @@
   function renderStrip() { clearTimeout(stripTimer); stripTimer = setTimeout(renderStripNow, 120); }
   $('#strip-fold').addEventListener('toggle', renderStrip);
   async function renderStripNow() {
-    if (currentView !== 'observatory' || !$('#strip-fold').open) return;
+    if (currentView !== 'encrypt' || !$('#strip-fold').open) return;
     const host = $('#strip');
     let base; try { base = A.normalizeObservation(toObs(mission)); } catch { host.innerHTML = '<p class="muted">Fix the observation parameters to reconstruct.</p>'; return; }
     if (!mission.ids.size) { host.innerHTML = '<p class="muted">Select at least one constellation.</p>'; return; }
@@ -320,8 +374,8 @@
   /* ---------- shared-state propagation ---------- */
   let fpTimer = null, forms = {};
   function missionChanged() {
-    forms.obs.sync(); forms.enc.sync();
-    if (currentView === 'observatory') { drawObservatory(); renderStrip(); }
+    forms.enc.sync();
+    if (currentView === 'encrypt') { drawObservatory(); renderStrip(); }
     renderDashConfig();
     clearTimeout(fpTimer);
     fpTimer = setTimeout(async () => {
@@ -341,16 +395,10 @@
     const short = (d = '') => (d.length > 60 ? d.slice(0, 58) + '…' : d); // full values live in Analysis
     el.innerHTML = steps.map((s) => `<li class="${s.state || ''}"><b>${esc(s.title)}</b><code>${esc(short(s.detail))}</code></li>`).join('');
   }
-  const ENC_STEPS = () => [
-    { title: 'Canonicalise observation (UTC)' }, { title: 'Compute sky · precession + sidereal time' }, { title: 'Astronomical fingerprint F' },
-    { title: 'Stretch secret · PBKDF2-HMAC-SHA256' }, { title: 'HKDF-SHA256(S ‖ F) → AES-256 key' }, { title: 'AES-256-GCM seal (header as AAD)' },
-  ];
-
   /* ---------- encryption terminal ---------- */
   let lastTrace = null, lastPkg = null, outFmt = 'armor';
   const encPlain = $('#enc-plain'), encSecret = $('#enc-secret');
   encPlain.value = DEMO.plaintext; encSecret.value = DEMO.passphrase;
-  pipe($('#enc-pipe'), ENC_STEPS());
   $('#btn-template').addEventListener('click', () => {
     let utc = '—'; try { utc = toObs(mission).utc; } catch { /* leave placeholder */ }
     encPlain.value = `OPERATION <CODENAME>\nFROM: <CALLSIGN>    TO: <CALLSIGN>\nDTG: ${utc}\nCLASSIFICATION: FICTIONAL // EXERCISE\n\n<message>\n\n— <CALLSIGN>`;
@@ -363,33 +411,22 @@
     outFmt = b.dataset.fmt; $$('#view-encrypt .seg button').forEach((x) => x.classList.toggle('on', x === b)); showOut();
   }));
   $('#btn-encrypt').addEventListener('click', async () => {
-    const btn = $('#btn-encrypt'), err = $('#enc-err'), steps = ENC_STEPS();
-    err.hidden = true; btn.disabled = true;
+    const btn = $('#btn-encrypt'), err = $('#enc-err');
+    err.hidden = true; btn.disabled = true; btn.textContent = 'Encrypting…';
     try {
       const obs = toObs(mission), ids = [...mission.ids];
-      steps[0].state = 'run'; pipe($('#enc-pipe'), steps); await sleep(120);
-      const fp = await FP.fingerprint(obs, ids);
-      steps[0] = { ...steps[0], state: 'done', detail: `${fp.obs.utc} · JD ${fp.obs.jd.toFixed(5)}` };
-      steps[1] = { ...steps[1], state: 'done', detail: `LST ${fmtHMS(fp.sky.lst)} · ${fp.sky.constellations.reduce((n, c) => n + c.stars.length, 0)} stars → alt/az` };
-      steps[2] = { ...steps[2], state: 'done', detail: fp.hex };
-      steps[3].state = 'run'; pipe($('#enc-pipe'), steps); await sleep(150);
-      const includeMetadata = $('#enc-meta').checked;
-      const res = await C.encrypt({ plaintext: encPlain.value, passphrase: encSecret.value, observation: obs, constellations: ids, includeMetadata });
-      steps[3] = { ...steps[3], state: 'done', detail: `${res.package.alg.iter.toLocaleString('en')} iterations · salt ${res.package.salt}` };
-      steps[4] = { ...steps[4], state: 'done', detail: `info "${res.trace.info}" · key ID ${res.trace.keyId}` };
-      steps[5] = { ...steps[5], state: 'done', detail: `nonce ${res.package.nonce} · ${res.trace.ctBytes} bytes incl. 128-bit tag` };
-      pipe($('#enc-pipe'), steps);
+      const res = await C.encrypt({ plaintext: encPlain.value, passphrase: encSecret.value, observation: obs, constellations: ids });
       lastPkg = res.package; showOut();
       ['#btn-copy', '#btn-download'].forEach((s) => { $(s).disabled = false; });
       lastSent = { pkg: res.package, state: copyState(mission), secret: encSecret.value };
       updateDock();
       lastTrace = { kind: 'ENCRYPT', ok: true, fp: res.trace.fp, keyId: res.trace.keyId, info: res.trace.info, aad: res.trace.aad, pkg: res.package };
       showFp('#st-fp', res.trace.fp, 16);
-      log('enc', `ENCRYPT ${includeMetadata ? 'OPEN' : 'SEALED'} · ${ids.sort().join('+')} · F ${res.trace.fp.hex.slice(0, 8)}`);
+      log('enc', `ENCRYPT · ${ids.sort().join('+')} · F ${res.trace.fp.hex.slice(0, 8)}`);
+      $('#enc-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); // output sits below the sky
     } catch (e) {
-      const i = steps.findIndex((s) => s.state === 'run'); if (i >= 0) steps[i] = { ...steps[i], state: 'fail', detail: e.message };
-      pipe($('#enc-pipe'), steps); err.textContent = e.message; err.hidden = false;
-    } finally { btn.disabled = false; }
+      err.textContent = e.message; err.hidden = false;
+    } finally { btn.disabled = false; btn.textContent = 'Encrypt'; }
   });
   $('#btn-copy').addEventListener('click', async () => {
     const t = $('#enc-out').textContent;
@@ -403,13 +440,18 @@
     a.download = `astra-dispatch-${nonceHex}.astra`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   // The one explicit hand-off: package, sky and passphrase exactly as they were at encryption time.
+  // Same tab on both terminals: "Transfer to Decrypt" on Encrypt, "Import from Encrypt" on Decrypt.
   let lastSent = null;
-  function updateDock() { $('#btn-transfer').hidden = !(lastSent && currentView === 'encrypt'); }
+  function updateDock() {
+    const dock = $('#btn-transfer');
+    dock.hidden = !(lastSent && (currentView === 'encrypt' || currentView === 'decrypt'));
+    dock.textContent = currentView === 'decrypt' ? '← Import from Encrypt' : 'Transfer to Decrypt →';
+  }
   $('#btn-transfer').addEventListener('click', () => {
     setPackageText(C.armor(lastSent.pkg));
     Object.assign(recipient, copyState(lastSent.state)); forms.dec.sync();
     decSecret.value = lastSent.secret;
-    pipe($('#dec-pipe'), DEC_STEPS()); idleResult('Transferred: package, sky and passphrase. Press Decrypt.');
+    pipe($('#dec-pipe'), DEC_STEPS()); idleResult('Imported: package, sky and passphrase. Press Decrypt.');
     log('enc', 'TRANSFER · encryption → decryption');
     go('decrypt');
   });
@@ -424,15 +466,10 @@
   function setPackageText(t) { decPkg.value = t; summarise(); }
   function summarise() {
     const el = $('#dec-summary');
-    $('#btn-prefill').hidden = true;
     if (!decPkg.value.trim()) { el.innerHTML = ''; return null; }
     try {
       const p = C.parsePackage(decPkg.value);
-      const o = p.observation;
-      $('#btn-prefill').hidden = !(o && p.constellations);
-      el.innerHTML = o
-        ? `<span class="tag amber">OPEN</span> ${esc(p.constellations.join('·'))} · ${esc(o.utc)} · ${esc(o.lat)}, ${esc(o.lon)} · ${C.unb64(p.ct).length} B`
-        : `<span class="tag red">SEALED</span> no sky details inside · ${C.unb64(p.ct).length} B`;
+      el.innerHTML = `<span class="tag green">VALID</span> ${C.unb64(p.ct).length} B ciphertext · no sky details inside`;
       return p;
     } catch (e) { el.innerHTML = `<div class="err">${esc(e.message)}</div>`; return null; }
   }
@@ -441,10 +478,6 @@
     const f = e.target.files[0]; if (!f) return;
     if (f.size > 1e6) { $('#dec-summary').innerHTML = '<div class="err">File too large for an ASTRA package (limit 1 MB)</div>'; return; }
     f.text().then(setPackageText); e.target.value = '';
-  });
-  $('#btn-prefill').addEventListener('click', () => {
-    const p = summarise(); if (!p || !p.observation) return;
-    Object.assign(recipient, stateFrom(p.observation, p.constellations)); forms.dec.sync();
   });
   function idleResult(msg) { const r = $('#dec-result'); r.className = 'result idle'; r.textContent = msg; }
   const IDLE = 'Paste a package, or seal one in Encrypt and press Transfer.';
@@ -459,17 +492,6 @@
     setPackageText(decPkg.value.trim().startsWith('{') ? JSON.stringify(t, null, 2) : C.armor(t));
     log('bad', `TAMPER · flipped bit 2 of ciphertext byte ${i}`);
   });
-  function hints(p, s) {
-    if (!p || !p.observation) return [];
-    const out = [];
-    let mine; try { mine = A.normalizeObservation(toObs(s)); } catch { return []; }
-    const o = p.observation;
-    if (o.utc !== mine.utc) out.push(`time: you entered ${mine.utc}, package declares ${o.utc}`);
-    if (o.lat !== mine.lat || o.lon !== mine.lon) out.push(`site: you entered ${mine.lat}, ${mine.lon}; package declares ${o.lat}, ${o.lon}`);
-    if (o.refraction !== mine.refraction) out.push('refraction setting differs from package');
-    if (p.constellations && p.constellations.join() !== [...s.ids].sort().join()) out.push(`constellations: you selected ${[...s.ids].sort().join('+') || 'none'}, package declares ${p.constellations.join('+')}`);
-    return out;
-  }
   $('#btn-decrypt').addEventListener('click', async () => {
     const btn = $('#btn-decrypt'), res = $('#dec-result'), steps = DEC_STEPS();
     btn.disabled = true; res.className = 'result idle'; res.textContent = 'Reconstructing…';
@@ -478,7 +500,7 @@
     try {
       steps[0].state = 'run'; pipe($('#dec-pipe'), steps); await sleep(100);
       try { p = C.parsePackage(decPkg.value); } catch (e) { fail(0, e.message); throw e; }
-      steps[0] = { ...steps[0], state: 'done', detail: `${p.observation ? 'OPEN' : 'SEALED'} · ${C.unb64(p.ct).length} B ciphertext` };
+      steps[0] = { ...steps[0], state: 'done', detail: `${C.unb64(p.ct).length} B ciphertext` };
       let fp, obs;
       try { obs = toObs(recipient); fp = await FP.fingerprint(obs, [...recipient.ids]); } catch (e) { fail(1, e.message); throw e; }
       steps[1] = { ...steps[1], state: 'done', detail: `${fp.obs.utc} · LST ${fmtHMS(fp.sky.lst)}` };
@@ -499,11 +521,9 @@
         steps[3] = { ...steps[3], state: 'done', detail: `${p.alg.iter.toLocaleString('en')} iterations` };
         steps[4] = { ...steps[4], state: 'done', detail: `key ID ${e.trace.keyId}` };
         fail(5, 'GCM tag mismatch');
-        const h = hints(p, recipient);
         res.className = 'result bad';
         res.innerHTML = `<div class="rh">✕ AUTHENTICATION FAILURE</div><p>${esc(e.message)}</p>
-          <p class="small">The 128-bit GCM tag did not verify, so decryption was aborted before any plaintext was produced. ASTRA cannot tell which input was wrong; that is by design.</p>
-          ${h.length ? `<p class="small"><b>Metadata check (only possible because this package is OPEN):</b><br>${h.map(esc).join('<br>')}</p>` : ''}`;
+          <p class="small">The 128-bit GCM tag did not verify, so decryption was aborted before any plaintext was produced. ASTRA cannot tell which input was wrong; that is by design.</p>`;
         lastTrace = { kind: 'DECRYPT', ok: false, fp, keyId: e.trace.keyId, pkg: p };
         log('bad', `DECRYPT FAILED · F′ ${fp.hex.slice(0, 8)} · tag rejected`);
       }
@@ -549,7 +569,7 @@
       mark(la[1], 'done', `LST ${fmtHMS(fp.sky.lst).slice(0, 7)}`);
       mark(la[2], 'done', `${fp.hex.slice(0, 16)}…`); await sleep(250);
       mark(la[3], 'run');
-      const enc = await C.encrypt({ plaintext, passphrase, observation: obs, constellations: ids, includeMetadata: false });
+      const enc = await C.encrypt({ plaintext, passphrase, observation: obs, constellations: ids });
       demoPkg = enc.package;
       mark(la[3], 'done', `key ${enc.trace.keyId.slice(0, 8)}`);
       mark(la[4], 'done', `${enc.trace.ctBytes} bytes`);
@@ -581,7 +601,7 @@
       tr.classList.add('run'); tr.cells[2].textContent = '…';
       let pkg = demoPkg;
       if (over.tamper === 'ct') { const ct = C.unb64(pkg.ct); ct[7] ^= 0x01; pkg = { ...pkg, ct: C.b64(ct) }; }
-      if (over.tamper === 'header') pkg = { ...pkg, constellations: ['ORI'] };
+      if (over.tamper === 'header') pkg = { ...pkg, alg: { ...pkg.alg, iter: pkg.alg.iter + 1 } }; // authenticated header field edited
       const args = { package: pkg, passphrase: over.passphrase || DEMO.passphrase, observation: over.observation || DEMO.observation, constellations: over.constellations || DEMO.constellations };
       const fp = await FP.fingerprint(args.observation, args.constellations);
       tr.cells[1].className = `fpmini ${fp.hex === baseHex ? 'same' : 'diff'}`;
@@ -667,17 +687,17 @@
     $('#missions').innerHTML = MISSIONS.map((m, i) => `<article class="panel mission">
         <canvas data-m="${i}"></canvas>
         <div class="era">${esc(m.era)}</div><h3>${esc(m.codename)}</h3>
-        <div class="row" style="gap:6px">${m.sealed ? '<span class="tag red">SEALED</span>' : '<span class="tag amber">OPEN</span>'}${m.demo ? '<span class="tag green">DEMO SCENARIO</span>' : ''}<span class="tag">FICTIONAL</span></div>
+        <div class="row" style="gap:6px">${m.demo ? '<span class="tag green">DEMO SCENARIO</span>' : ''}<span class="tag">FICTIONAL</span></div>
         <p class="brief">${esc(m.briefing)}</p>
         <div class="meta"><div>FROM <b>${esc(m.from)}</b></div><div>TO <b>${esc(m.to)}</b></div>
           <div>SITE <b>${esc(m.site)}</b></div><div>SKY <b>${m.constellations.map((id) => BY_ID[id].name).join(', ')}</b></div>
-          <div>UTC <b>${m.sealed ? '— see briefing —' : esc(m.observation.utc)}</b></div><div>F <b>${m.fingerprint.slice(0, 12)}…</b></div></div>
+          <div>UTC <b>${esc(m.observation.utc)}</b></div><div>REFRACTION <b>${m.observation.refraction ? 'on' : 'off'}</b></div>
+          <div>LAT/LON <b>${m.observation.lat}, ${m.observation.lon}</b></div><div>F <b>${m.fingerprint.slice(0, 12)}…</b></div></div>
         <div class="secret-reveal">Shared secret: <button data-secret="${i}">reveal</button></div>
         <div class="row gap">
-          <button class="btn small primary" data-load="${i}">Open in Decryption Terminal</button>
-          <button class="btn small" data-view-sky="${i}">View sky</button>
+          <button class="btn small primary" data-run="${i}">▶ Run mission</button>
         </div></article>`).join('') + `<article class="panel mission"><div class="era">Your operation</div><h3>COMPOSE A DISPATCH</h3>
-        <p class="brief">Choose any historical date (years 1–9999) and site in the Observatory, then seal your own fictional dispatch. Untick "include metadata" to send a SEALED package, so your recipient has to know the sky already.</p>
+        <p class="brief">Choose any historical date (years 1–9999) and site, then seal your own fictional dispatch. The package never carries the sky, so give your recipient the sky together with the passphrase.</p>
         <div class="row gap"><button class="btn small primary" id="btn-compose">Open Encryption Terminal with template</button></div></article>`;
     $$('#missions canvas').forEach((cv) => {
       const m = MISSIONS[cv.dataset.m];
@@ -686,23 +706,20 @@
     $('#missions').addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.secret) { b.replaceWith(Object.assign(document.createElement('code'), { textContent: `"${MISSIONS[b.dataset.secret].passphrase}"`, className: 'amber' })); }
-      if (b.dataset.load) {
-        const m = MISSIONS[b.dataset.load];
-        setPackageText(C.armor(m.package)); decSecret.value = '';
-        if (!m.sealed) { Object.assign(recipient, stateFrom(m.package.observation, m.package.constellations)); forms.dec.sync(); }
-        $('#dec-result').className = 'result idle';
-        $('#dec-result').textContent = m.sealed ? `${m.codename}: SEALED. Enter the sky from the briefing and the shared secret.` : `${m.codename}: sky prefilled from package metadata. Enter the shared secret.`;
-        go('decrypt'); decSecret.focus();
-      }
-      if (b.dataset.viewSky) {
-        const m = MISSIONS[b.dataset.viewSky]; Object.assign(mission, stateFrom(m.observation, m.constellations)); go('observatory'); missionChanged();
+      if (b.dataset.run) {
+        // Agent B's side in one press: intercepted package + the briefing's sky and passphrase, then decrypt.
+        const m = MISSIONS[b.dataset.run];
+        setPackageText(C.armor(m.package));
+        Object.assign(recipient, stateFrom(m.observation, m.constellations)); forms.dec.sync();
+        decSecret.value = m.passphrase;
+        log('enc', `MISSION · ${m.codename}`);
+        go('decrypt'); $('#btn-decrypt').click();
       }
       if (b.id === 'btn-compose') { go('encrypt'); $('#btn-template').click(); }
     });
   }
 
   /* ---------- boot ---------- */
-  forms.obs = paramForm($('#form-obs'), mission, missionChanged);
   forms.enc = paramForm($('#form-enc'), mission, missionChanged);
   forms.dec = paramForm($('#form-dec'), recipient, () => forms.dec.sync());
   idleResult(IDLE);
