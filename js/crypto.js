@@ -1,9 +1,12 @@
 /*
  * ASTRA cryptographic layer (WebCrypto only — no homemade primitives).
  *
- *   S  = PBKDF2-HMAC-SHA256(passphrase NFC, salt, iter)         32 bytes  (slows guessing)
  *   F  = ASTRA-FP/1 astronomical fingerprint                     32 bytes  (fingerprint.js)
- *   K  = HKDF-SHA256(IKM = S || F, salt, info = "ASTRA/1|AES-256-GCM|<ids>")   256-bit key
+ *   S  = PBKDF2-HMAC-SHA256(passphrase, salt || F, iter)         32 bytes  (every guess, of the
+ *        passphrase OR of the sky, pays the full stretch)
+ *   K  = HKDF-SHA256(IKM = S || F, salt, info = "ASTRA/2|AES-256-GCM|<ids>")   256-bit key
+ * The passphrase is NFC-normalised, trimmed and has inner whitespace collapsed, so a stray space
+ * copied down by hand does not lock the recipient out.
  *   C  = AES-256-GCM(K, nonce = 96 random bits, AAD = canonical package header)
  *
  * The fingerprint is never used alone: it is a deterministic function of parameters that may be
@@ -19,6 +22,7 @@
   const enc = new TextEncoder(), dec = new TextDecoder('utf-8', { fatal: true });
 
   const ALG = { kdf: 'PBKDF2-HMAC-SHA256', hkdf: 'HKDF-SHA256', aead: 'AES-256-GCM', fp: FP.VERSION };
+  const VERSION = 2; // 2: the sky fingerprint is inside the PBKDF2 stretch
   const DEFAULT_ITER = 600000; // OWASP 2023 recommendation for PBKDF2-HMAC-SHA256
   const ITER_MIN = 100000, ITER_MAX = 5000000;
   const ARMOR_BEGIN = '-----BEGIN ASTRA DISPATCH-----', ARMOR_END = '-----END ASTRA DISPATCH-----';
@@ -38,12 +42,14 @@
     try { return Uint8Array.from(atob(str), (c) => c.charCodeAt(0)); } catch { throw new AstraError('FORMAT', `Field "${field}" is not valid base64`); }
   };
 
+  const normalizePassphrase = (p) => (typeof p === 'string' ? p.normalize('NFC').trim().replace(/\s+/g, ' ') : '');
   async function deriveKey({ passphrase, fp, salt, iterations, ids }) {
-    if (typeof passphrase !== 'string' || passphrase.length === 0) throw new AstraError('PARAM', 'Shared secret is required');
-    const pw = await subtle.importKey('raw', enc.encode(passphrase.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
-    const stretched = new Uint8Array(await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, pw, 256));
+    const phrase = normalizePassphrase(passphrase);
+    if (!phrase) throw new AstraError('PARAM', 'Shared secret is required');
+    const pw = await subtle.importKey('raw', enc.encode(phrase), 'PBKDF2', false, ['deriveBits']);
+    const stretched = new Uint8Array(await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: concat(salt, fp.digest), iterations }, pw, 256));
     const ikm = await subtle.importKey('raw', concat(stretched, fp.digest), 'HKDF', false, ['deriveBits']);
-    const info = `ASTRA/1|AES-256-GCM|${ids.join(',')}`;
+    const info = `ASTRA/2|AES-256-GCM|${ids.join(',')}`;
     const raw = new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode(info) }, ikm, 256));
     const key = await subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
     // Key ID: a one-way tag for on-screen comparison only. Never transmitted.
@@ -56,7 +62,7 @@
   // The package never names the sky: constellations, time and place travel out of band with the passphrase.
   function headerOf(p) {
     return {
-      astra: 1,
+      astra: VERSION,
       alg: { kdf: p.alg.kdf, iter: p.alg.iter, hkdf: p.alg.hkdf, aead: p.alg.aead, fp: p.alg.fp },
       salt: p.salt, nonce: p.nonce,
     };
@@ -65,11 +71,12 @@
 
   async function encrypt({ plaintext, passphrase, observation, constellations, iterations = DEFAULT_ITER }) {
     if (typeof plaintext !== 'string' || plaintext.length === 0) throw new AstraError('PARAM', 'Plaintext is empty');
+    if (!Number.isInteger(iterations) || iterations < ITER_MIN || iterations > ITER_MAX) throw new AstraError('PARAM', `PBKDF2 iterations must be ${ITER_MIN}–${ITER_MAX}`);
     const fp = await FP.fingerprint(observation, constellations);
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const nonce = crypto.getRandomValues(new Uint8Array(12));
     const { key, keyId, info } = await deriveKey({ passphrase, fp, salt, iterations, ids: fp.ids });
-    const pkg = { astra: 1, alg: { ...ALG, iter: iterations }, salt: b64(salt), nonce: b64(nonce), ct: '' };
+    const pkg = { astra: VERSION, alg: { ...ALG, iter: iterations }, salt: b64(salt), nonce: b64(nonce), ct: '' };
     const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: aadOf(pkg), tagLength: 128 }, key, enc.encode(plaintext)));
     pkg.ct = b64(ct);
     return { package: { ...headerOf(pkg), ct: pkg.ct }, trace: { fp, keyId, info, aad: JSON.stringify(headerOf(pkg)), ctBytes: ct.length } };
@@ -80,7 +87,7 @@
     if (!p || typeof p !== 'object' || Array.isArray(p)) bad('Package is not a JSON object');
     const keys = ['astra', 'alg', 'salt', 'nonce', 'ct'];
     Object.keys(p).forEach((k) => { if (!keys.includes(k)) bad(`Unexpected field "${k}"${k === 'observation' || k === 'constellations' ? ': packages must not carry sky details' : ''}`); });
-    if (p.astra !== 1) bad('Unsupported package version (expected astra: 1)');
+    if (p.astra !== VERSION) bad(p.astra === 1 ? 'This package was sealed by ASTRA format 1, which is no longer accepted: ask the sender to re-encrypt' : `Unsupported package version (expected astra: ${VERSION})`);
     const a = p.alg || bad('Missing "alg"');
     // Nested fields outside the AAD header would be unauthenticated, so reject them outright.
     const only = (obj, allowed, name) => Object.keys(obj).forEach((k) => { if (!allowed.includes(k)) bad(`Unexpected field "${name}.${k}"`); });
@@ -154,6 +161,6 @@
     return { plaintext: dec.decode(pt), package: pkg, trace: { fp, keyId, info, aad: JSON.stringify(headerOf(pkg)) } };
   }
 
-  const api = { encrypt, decrypt, parsePackage, armor, toNumbers, fromNumbers, AstraError, ALG, DEFAULT_ITER, b64, unb64 };
+  const api = { encrypt, decrypt, parsePackage, armor, toNumbers, fromNumbers, normalizePassphrase, AstraError, ALG, VERSION, DEFAULT_ITER, b64, unb64 };
   if (isNode) module.exports = api; else root.AstraCrypto = api;
 })(typeof self !== 'undefined' ? self : this);

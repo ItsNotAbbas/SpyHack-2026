@@ -14,7 +14,7 @@ No dependencies, no build step, no network.
 
 ```powershell
 npm start          # serves the app at http://127.0.0.1:8765 (python -m http.server)
-npm test           # 22 automated tests (Node.js ≥ 20)
+npm test           # 27 automated tests (Node.js ≥ 20)
 ```
 
 You can also open `index.html` directly from disk. Every script is a classic local file, and WebCrypto runs in `file://` contexts in Chromium and Firefox. If your browser refuses, use `npm start`.
@@ -33,17 +33,18 @@ The **Intelligence Dashboard** opens with the demonstration ready. Press **▶ R
 | 06 Historical Missions | Five fictional scenarios (Berlin 1983, Lisbon 1943, Havana 1962, Canberra 1969, Reykjavík 1986). **Enter mission** opens a field assignment where you play the courier: read your orders, a typed and stamped dossier whose key material stays redacted until you accept, (dispatch, agreed sky, passphrase), encrypt the dispatch by entering the sky yourself, pack your satchel, and cross a named checkpoint (Checkpoint Charlie, a PVDE post in 1943 Lisbon, and so on) that copies everything you carry. Real decryption decides the outcome: carry only the encrypted package to succeed. Carrying the plaintext, or package + passphrase + sky, compromises the dispatch; carrying the passphrase or sky "burns" a secret the recipient already had; a wrong sky or passphrase leaves the recipient unable to decrypt. Completed missions are remembered in local storage |
 
 ```
-index.html            app shell (CSP: connect-src 'none'; the page cannot make network requests)
+index.html            app shell (CSP default-src 'none': only the app's own local files load; no fetch, XHR or WebSocket)
 css/astra.css         design system
 js/catalog.js         Hipparcos J2000 star catalogue and stick figures (bundled data)
 js/astro.js           Julian Day, GMST, IAU-1976 precession, alt/az, refraction (Meeus)
 js/fingerprint.js     ASTRA-FP/1 fingerprint
 js/crypto.js          PBKDF2 → HKDF → AES-256-GCM, package format, validation
 js/missions.js        GENERATED fictional scenarios with pre-built packages (golden vectors)
+js/vectors.js         GENERATED 200 random skies with Node.js fingerprints (browser known-answer test)
 js/photos.js          GENERATED framing for the bundled photographs
 img/sky/*.jpg         real DSS2 survey photographs, one per constellation (~20 KB each)
 js/app.js             user interface
-tools/build-missions.js   regenerates js/missions.js
+tools/build-missions.js   regenerates js/missions.js and js/vectors.js
 tools/fetch-photos.js     re-downloads img/sky/ and writes js/photos.js (the only script that uses the network)
 tests/                astronomy, pipeline, golden-vector and photo-bundle tests (node:test)
 ```
@@ -76,30 +77,31 @@ Tests reproduce Meeus examples 7.a, 12.a, 12.b, 13.b and 21.b to their published
 - each constellation is a separately inspectable key component (the Analysis view draws the tree);
 - the cross terms make the *relationship* between constellations part of the key, not just their union.
 
-**Resolution.** At 0.05° bins the fingerprint resolves roughly 12 s of Earth rotation and roughly 5 km of observer movement. Both parties enter the exact agreed parameters, so these values only describe sensitivity.
+**Resolution.** Each feature uses 0.05° bins, but there are dozens of features and F changes when any one of them crosses a bin edge. Measured: 111 distinct fingerprints across 120 consecutive seconds, and 198 of 200 steps of 0.0001° in latitude changed F. In practice F changes about every second and every ~11 m. Both parties enter the exact agreed parameters (the site is canonicalised to 4 decimals), so this describes sensitivity, not a tolerance.
 
-**Determinism across machines.** Only integers reach SHA-256. The only floating-point operations are IEEE-754 basic arithmetic and `Math.sin/cos/atan2`, which agree across engines to within a few ulps. Two machines therefore differ only if a value lands within about 1e-12° of a bin edge, about 1e-10 per feature. The golden-vector test proves this in practice: `js/missions.js` was produced by Node.js, and on every page load the browser re-derives the same fingerprints and opens the same packages ("SELF-TEST PASS").
+**Determinism across machines.** Only integers reach SHA-256. The only floating-point operations are IEEE-754 basic arithmetic and `Math.sin/cos/atan2`, which agree across engines to within a few ulps. Two machines therefore differ only if a value lands within about 1e-12° of a bin edge, about 1e-10 per feature. ECMA-262 does not require identical `Math.sin` results across engines, so this is checked rather than assumed. `js/missions.js` and `js/vectors.js` (200 seeded random skies) were fingerprinted by Node.js; on every page load the browser re-derives all 205 fingerprints, opens the demo package, and shows the result with its engine name ("205/205 fingerprints Node.js ≡ Chrome/…").
 
 ## Cryptographic architecture
 
 ```
-S  = PBKDF2-HMAC-SHA256(passphrase (NFC), salt, 600 000 iter)         32 B
 F  = ASTRA-FP/1 fingerprint                                            32 B
-K  = HKDF-SHA256(IKM = S ‖ F, salt, info = "ASTRA/1|AES-256-GCM|<ids>")  256-bit
+S  = PBKDF2-HMAC-SHA256(passphrase, salt ‖ F, 600 000 iter)            32 B
+K  = HKDF-SHA256(IKM = S ‖ F, salt, info = "ASTRA/2|AES-256-GCM|<ids>")  256-bit
 C  = AES-256-GCM(K, nonce = 96 random bits, AAD = canonical header)    128-bit tag
 ```
 
 - All primitives come from **WebCrypto**, with nothing homemade. Node.js uses the same API, so tests run the production code.
 - A fresh 16-byte salt and 12-byte nonce are drawn from `crypto.getRandomValues` for every message.
 - The **header is AAD**: version, algorithm suite, KDF iterations, salt and nonce. Forging or editing any field fails authentication, exactly like editing the ciphertext.
-- The fingerprint is never used as a key by itself. It is one of two inputs to HKDF.
+- The fingerprint is never used as a key by itself. It enters the PBKDF2 salt, so **every guess pays the full 600 000-iteration stretch, whether it guesses the passphrase or the sky** (format 2). In format 1 the sky joined only at HKDF: one fingerprint costs ~0.35 ms against ~150 ms for PBKDF2, so an attacker holding the passphrase could try ~3 000 skies a second. Now it is ~7.
+- The passphrase is NFC-normalised, trimmed and has runs of whitespace collapsed to one space, so a stray space copied by hand does not lock the recipient out. Case still matters.
 - Every failure (wrong time, place, constellation, refraction setting, secret, ciphertext or header) produces the same GCM tag rejection. No partial plaintext is ever released, and ASTRA cannot report which input was wrong.
 - Input validation at the trust boundary: unknown fields are rejected, and so are bad base64, wrong salt or nonce lengths, unsupported suites, and KDF iterations outside 100 k–5 M (a forged package cannot request a billion iterations).
 
 **Package** (JSON, or base64 inside `-----BEGIN ASTRA DISPATCH-----` armor):
 
 ```json
-{ "astra": 1,
+{ "astra": 2,
   "alg": { "kdf": "PBKDF2-HMAC-SHA256", "iter": 600000, "hkdf": "HKDF-SHA256", "aead": "AES-256-GCM", "fp": "ASTRA-FP/1" },
   "salt": "…", "nonce": "…",
   "ct": "…" }
@@ -127,7 +129,7 @@ CARDINAL (Agent A) and HALCYON (Agent B) agreed on the passphrase `KESTREL WALTZ
 
 **What is innovative.** ASTRA turns a *shared observation* into key material. Celestial navigation already lets two strangers who never communicate agree on facts such as "where Vega stood above Berlin at that moment". ASTRA makes that agreement cryptographic. The astronomy is canonicalised, quantised and hashed, so any two machines produce the same 256 bits, and those bits are bound into a modern KDF alongside a passphrase.
 
-**Why the astronomical information matters.** It acts as a second agreed factor that is easy to remember and hard to write down wrongly. "Orion over the Alfama, 21:30 Zulu, 15 January 1943" is memorable, and it can be checked against the real sky. The context is also bound into the key, so a message keyed to one rendezvous cannot be opened with another. A changed meeting time or place breaks the key even when the passphrase leaks.
+**Why the astronomical information matters.** It acts as a second agreed factor that is easy to remember and hard to write down wrongly. "Orion over the Alfama, 21:30 Zulu, 15 January 1943" is memorable, and it can be checked against the real sky. The context is also bound into the key, so a message keyed to one rendezvous cannot be opened with another. If the passphrase leaks, the sky still has to be guessed, and since format 2 each sky guess costs a full PBKDF2 stretch (~150 ms). That buys time; it is not secrecy: a known city and night with the minute unknown is ~1 440 guesses, a few minutes of work.
 
 **How multiple constellations contribute.** Each constellation yields an independent digest `D_c`. These digests, plus pairwise relations between constellation centroids, form the composite record. Adding, removing or swapping a constellation changes F, and so does changing how two constellations relate in the sky.
 

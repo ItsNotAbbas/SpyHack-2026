@@ -70,6 +70,10 @@ test('failure matrix: every wrong parameter or tampering fails authentication', 
   const ct = C.unb64(pkg.ct); ct[3] ^= 0x01;
   await authFails(dec({ package: { ...pkg, ct: C.b64(ct) } }));                    // ciphertext bit flip
   await authFails(dec({ package: { ...pkg, alg: { ...pkg.alg, iter: ITER + 1 } } }));         // header (KDF param) tampered
+  const salt = C.unb64(pkg.salt); salt[0] ^= 0x80;
+  await authFails(dec({ package: { ...pkg, salt: C.b64(salt) } }));                // salt tampered
+  const nonce = C.unb64(pkg.nonce); nonce[11] ^= 0x01;
+  await authFails(dec({ package: { ...pkg, nonce: C.b64(nonce) } }));              // nonce tampered
   assert.strictEqual((await dec({})).plaintext, MSG);
 });
 
@@ -118,4 +122,18 @@ test('numbers-station groups round-trip and catch copying errors', async () => {
   assert.throws(() => C.parsePackage(wrong), (e) => e.code === 'FORMAT' && /Check group/.test(e.message));
   if (digits[30] !== digits[31]) assert.throws(() => C.parsePackage(swapped), (e) => e.code === 'FORMAT');
   assert.throws(() => C.parsePackage(digits.slice(0, -1)), (e) => e.code === 'FORMAT');
+  assert.throws(() => C.parsePackage(digits.slice(0, 25) + digits.slice(30)), (e) => e.code === 'FORMAT'); // a whole group dropped
+});
+
+test('format 2: hand-copied passphrase spacing is forgiven, bad parameters are refused', async () => {
+  const { package: pkg } = await C.encrypt({ plaintext: MSG, passphrase: SECRET, observation: OBS, constellations: IDS, iterations: ITER });
+  assert.strictEqual(pkg.astra, 2);
+  const opened = await C.decrypt({ package: pkg, passphrase: `  ${SECRET.replace(/ /g, '   ')}\n`, observation: OBS, constellations: IDS });
+  assert.strictEqual(opened.plaintext, MSG);
+  await authFails(C.decrypt({ package: pkg, passphrase: SECRET.toLowerCase(), observation: OBS, constellations: IDS })); // case still matters
+  await assert.rejects(C.decrypt({ package: pkg, passphrase: '   ', observation: OBS, constellations: IDS }), (e) => e.code === 'PARAM');
+  assert.throws(() => C.parsePackage({ ...pkg, astra: 1 }), (e) => e.code === 'FORMAT' && /format 1/.test(e.message));
+  await assert.rejects(C.encrypt({ plaintext: MSG, passphrase: SECRET, observation: OBS, constellations: IDS, iterations: 1 }), (e) => e.code === 'PARAM');
+  await assert.rejects(C.encrypt({ plaintext: MSG, passphrase: SECRET, observation: { ...OBS, lat: '' }, constellations: IDS }), /Latitude/);
+  await assert.rejects(C.encrypt({ plaintext: MSG, passphrase: SECRET, observation: { ...OBS, lon: null }, constellations: IDS }), /Longitude/);
 });

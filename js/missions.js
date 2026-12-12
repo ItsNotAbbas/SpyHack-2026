@@ -25,7 +25,7 @@
     "plaintext": "FLASH // EYES ONLY HALCYON\n\nTraffic on the eastern net has gone silent since 2200Z. Do not mistake silence for calm.\nCourier VESPER crosses at Checkpoint Charlie 0600Z; the film is in the spine of a Baedeker.\nIf the lamp in the third window is dark, abort and fall back to the Glienicke rendezvous.\n\nThe sky will vouch for me.  — CARDINAL",
     "fingerprint": "6844ed81465e5f4de16785e215fdcacc1a06ad7e8aba5ab69a8d9ae4d8dde37a",
     "package": {
-      "astra": 1,
+      "astra": 2,
       "alg": {
         "kdf": "PBKDF2-HMAC-SHA256",
         "iter": 600000,
@@ -33,9 +33,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "OGn4PbcwxM6cffpJYYfWeQ==",
-      "nonce": "dKPQZXu+sh6GzoMK",
-      "ct": "a1QHpoteXqAJR6zXflgkj9wkLyzZ9RQ0ybfipbgZE+brKtWAoMSufleBsVsdB2Ho2D7cGfxcHlqUkTJTi+mgvcSlNaA3HBYQ6t0hDXaYJH0EsKYYuLlO/Tql9UZvffvZBp67ntaFJzxLuJQSLD+SjRa+N47tlVDkqGGVg2Wcedy+AVLTykRQAoFAA5Y3fl4UGD83sBfP4uZfPDaLImXdCpqqAkPD4+hOQiuhPrraKaHtA2BfR9+eyrtNKQ605aRYbmWfNAN+fDRniiuVXtmAMOyBBeFTeGXJNt5nOmNZ5h14hKO31zZKACMdBod/rI1gT+ZlnHqPIH0R8eS+cY91xwkTgwPuL8t/pwPRSk4nDdoY6A+NqA/WHqK9VQ66SYqR5a34LlA04FCSjpHC6NXxhzqWMY4UIS1WtZYNf5V8g0HpRRFMO2ot43pXnaJuUfpBzOIQmO0UfoDXBrNUtKqhMucBp2k="
+      "salt": "VhlwMSDdPvntHUJxgsuUrA==",
+      "nonce": "237t0q+MnRtKTKKi",
+      "ct": "dHT7VBeW8OCEEp5FvgSuO7y2S94LNZTbphbwLok3bjRFAIwIsHbMN5mfq68paFyIobICzV2hRccsOhzkpcL09sHqM2KSEtqoslsMYoAWopzHl/J1wCdIxf2mf1Wgr0d8KvusMS6cfoh9CCGdYjrp+znJ9qg2vvoDOYqxPw10fiDkP+u9yDm/06QWKTrci1nZJhrUEYkvj0UE1yOymMsWogciiTAtP691zYTifOdcfVrrZR1dasgylUVuvZRGETcCdbUuHIHazwOgZqduHQogVDUePHp8XPbIrYf7iZhQ35W/C7s9u2CaPfN6mZoED9c5AL4Zv4ajIPUUr5O1YQtfaMsm/gyAsesi+oQ/PMXBJJ3pju5gsN2Nn2+v2nCHs/4W0RqvsMK5lSS6DPRkXkFA58EGoyKUz6l4ipbWt/6aCbdh4DuBRfQteoxW65sZmLh1tmSG5pa/B91J/uM3IuhMwxILJd0="
     }
   },
   {
@@ -60,7 +60,7 @@
     "plaintext": "HERON — The neutral ferry sails Thursday. Two passengers in cabin 14 carry Abwehr papers; the third is ours. Sirius will stand over the harbour mouth when the gangway lifts. Do not approach before then. — GANNET",
     "fingerprint": "381c48d7e6310236b4c49e05393528efbc577a12ac9f2097474bedc6fd3b796d",
     "package": {
-      "astra": 1,
+      "astra": 2,
       "alg": {
         "kdf": "PBKDF2-HMAC-SHA256",
         "iter": 600000,
@@ -68,9 +68,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "UsTVf2TTKXFIUNcxpGIasQ==",
-      "nonce": "kyywWlFZC6cRjgaa",
-      "ct": "yQ+AgZn0JPoy/crfULfHBkrXpCOUNNMPMMHP+dx7xPToKKzPM7jUT5GgSmH7E1wL3jlnV/qWMvkOI+u4AZUfclghqAyM5tF0Ds3NRGwIz6/OjHE19el/EAcndPxk4FZjPS9wR99UWcLQHW8/GB3jtwCdahobged/ymZDbzphLSkPC9o4tsBEbFm61cD4UpyiPoVynKOo6UpBeDY7u6XXFX0eWYPSLlFN1iKcJHCz+1OIJOZCm275V/W/C/uFFXVahfIQaPxDX7q8opA654W+1ZOYfK/l5LT1qkluokDVrDWW1T8mfaSb"
+      "salt": "QI7KYkceMxad1DnEWmQmkQ==",
+      "nonce": "NJG3eG0Aj4ys4lA6",
+      "ct": "79xH3mhkp3NJ43XURuLaY0M/nyxn2RW0nla/2bV1y39mYwSzpny4Hupo22ROg56bTqgn4NISvpoACYDz/KotFZCu+NCb4H8kky+BVrsPPHm/djS/gd+IWKWdnXl8hgAI4zaUdl/oA0esyTykkqMPrstMDhlQvp2yvyP85t9E4tSvCrXkE9xQQQmFj2KwxUCOKGSCJfXoORanpoi98xvcjaFw8iiWB1UB+yXiUR+7tOtlsFwDGmnQGnnzIfDPuMFXeUuRZcHohOJmSOlScVGvPQFDzwNAkWYq8UnjSzVYB6RcivO+SK6B"
     }
   },
   {
@@ -96,7 +96,7 @@
     "plaintext": "OSPREY — Crates at Mariel are too long for agricultural equipment. Photographs follow by the usual route. Keep the frequency closed until the swan sets. — MARLIN",
     "fingerprint": "d2aab1d6f01d3d37927d9abc7007dd9607e6ed555662906b569a249ce7d4fa40",
     "package": {
-      "astra": 1,
+      "astra": 2,
       "alg": {
         "kdf": "PBKDF2-HMAC-SHA256",
         "iter": 600000,
@@ -104,9 +104,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "Xw710ASK3RsAfvZEs4NjZw==",
-      "nonce": "sjSw84YAN2KUUQ3Y",
-      "ct": "6QzWnE7J2pKOoeNCPaogECm0uKs/yzH6Bk+fPzCMaJqkQlyfkk3ePLu78JrjG4VWZ8fdhj8Z2b/R2C+YyOmwmXlbZMJ504YFtQ5e+aAguOaSFRsPCiAcHp+OJDTzin1OPueP3+MjlxOvKjaNXlAqqYhLfPoRBYOm2cnddznEjQkj3OCzsg+Hj7pQNBXog85MDLc4R2oiI6ZMuV3OiKz4e/a41Xt8XBiK7L1nZh9OF8msZ/iFaw=="
+      "salt": "wlul17jygG+wf518J8/7Xg==",
+      "nonce": "B5q5BpNhdu5BfETy",
+      "ct": "28LFFPYqXKvw6OuHAx+KrujhuvTSVrjChtbHzvF90zNvMfDayuBpOHG4I3U3vVcZKkEftkfg9Tn+JhjG6dz92m4D6CI0ILSyqwe/eeJagydF2ANl0mzRBHrb8pA+7Set3Iw9K5VwhnUMRhwVP14VzywT6EmetB4yAkTin6ciu/5LgJKPrXF8+hmbezv6W+xcL0cr3UJxxd2aBxUl7ENqpk+Q+H/AD2okqobKY6xoLpZFYNyj0g=="
     }
   },
   {
@@ -131,7 +131,7 @@
     "plaintext": "LYREBIRD — While every antenna faces the Moon, nobody watches the ground. The package moves tonight on the Cooma road. Antares will be your bearing. — WOMBAT",
     "fingerprint": "c233feb9b0f89902623dcee628b16bfd20638f9ee71fd55db0c65b0f30977dd2",
     "package": {
-      "astra": 1,
+      "astra": 2,
       "alg": {
         "kdf": "PBKDF2-HMAC-SHA256",
         "iter": 600000,
@@ -139,9 +139,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "9bWK50XNtLEbFXqP8ApoMQ==",
-      "nonce": "9+YOI9XOa3Sf54Ql",
-      "ct": "nxJNYNYSArh+Xv4WPdC5l2GwjdWvpngt2+HI2wEu14rr36/gqvcSoN9Idoz/fWixOj2w6RODD8tCrrQL1gJX/FCXC5wl0bp69qDLwNHEZ9OqnuR3iitZCxKc/woSMxdxvZac8mYyRa6IrrbLo6WHxjg9YlCwgfOKBU3aPnus3F7wgIMo1mummX8AoidOV9k0kUcbXIFzfyYblA29OwJ4koPBWN4hvUbO27b7CFeK/JNx"
+      "salt": "C09E40CiVAS59eSMuZvhJA==",
+      "nonce": "1URdzfoxYrRnzzsU",
+      "ct": "8taNAuRp7RgUlD6IHjxiJskIgcoCmxBugJ39ZYzbt2c7Z1m9ANqH9VBGWd+f1In89PpEF4DaQR5TFAinPhh8xE6A4C+EnAQucJOv5A9EfkOsS1rIQA81zhi024eIJJhvBYblfNujIycwR1zIccsVCf3DXUe6LyLgEMMdQGuR0bO5BD+RT8gxSwMpVC2lV9INLnt0+TwpcydHKIbWLwuE1lD/NKOjfndXGd1p+iEqiyNp"
     }
   },
   {
@@ -167,7 +167,7 @@
     "plaintext": "ARCTIC TERN — Both delegations stay past midnight. Talks are closer than the press believes. Hold the courier until Sunday evening. — PUFFIN",
     "fingerprint": "dbd227d9da50fc613711ed33fb6f26c6955631a5284172500e99674f30b8dcf2",
     "package": {
-      "astra": 1,
+      "astra": 2,
       "alg": {
         "kdf": "PBKDF2-HMAC-SHA256",
         "iter": 600000,
@@ -175,9 +175,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "pRRN7u8QwBWU776NxOp3+g==",
-      "nonce": "175uM8CZOndKbDhh",
-      "ct": "sQhNDeq5tFl1fwknRrAXkT9z5SPdM2cWDTl2m2WUVT3zkFvINn79OgDR8LVj6HOI/4GGnkZS8CuUSeGC94NWSex6bX+cAjIvwIiJ8nLQQ1h7e2+Dq5kzG+MnxlR09sgtcvv3pF8ZmX+F/MN54/KCJHsVIbfF4MZGtNgTyMPi0vVSSUZu2CWerJb2rqOdGU8S9zMFvtRuh3POfXmLyzfkcQ=="
+      "salt": "mMfE08Hs+fhBVAPaknpnEQ==",
+      "nonce": "ZcU13mL3FWwYk2on",
+      "ct": "S5nCxsZC21iGwiZz1FS4EbEm21lghptFCU8TLPHONo+3vIZZG8LkJY6gF5WqEC7bg1fUzajy4XN1v+4gpvJdn20MVgQ2TONRaMwGs1BK4f1sXaXa+SK0e4iRWAt8PM3EvvD7EFWAaI7pdEqUWcwY4WN9KM5YNcGjhsuvYwQZ/naidtzn90/wCHxDHOTb8LO5TeNtj6lls5rIkdl5gcvJ9w=="
     }
   }
 ];
