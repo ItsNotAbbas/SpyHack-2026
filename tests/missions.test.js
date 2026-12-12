@@ -14,3 +14,10 @@ for (const m of MISSIONS) {
     assert.ok(!('observation' in m.package) && !('constellations' in m.package));
   });
 }
+
+test('bundled known-answer vectors match the current fingerprint algorithm', async () => {
+  const FP = require('../js/fingerprint.js');
+  const VECTORS = require('../js/vectors.js');
+  assert.strictEqual(VECTORS.length, 200);
+  for (const v of VECTORS) assert.strictEqual((await FP.fingerprint(v.observation, v.constellations)).hex, v.fingerprint, v.observation.utc);
+});

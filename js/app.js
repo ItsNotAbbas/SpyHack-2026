@@ -90,7 +90,7 @@
       el('refr').checked = state.refraction;
       const si = SITES.findIndex((s) => s[1] === state.lat && s[2] === state.lon); if (el('site') !== document.activeElement) el('site').value = si < 0 ? '' : si;
       const canon = el('canon');
-      if (!state.date && !state.time && !Number.isFinite(state.lat) && !state.ids.size) { canon.textContent = 'Enter the agreed sky.'; return; }
+      if (!state.date || !state.time) { canon.textContent = 'Enter the agreed date and time.'; return; }
       try {
         const o = A.normalizeObservation(toObs(state));
         canon.innerHTML = `UTC <b>${o.utc}</b> · LST <b>${fmtHMS(A.norm360(A.gmstDeg(o.jd) + o.lon)).slice(0, 7)}</b>`;
@@ -101,12 +101,12 @@
   }
 
   /* ---------- navigation ---------- */
-  const TITLES = { dashboard: 'Intelligence Dashboard', encrypt: 'Observe & Encrypt', decrypt: 'Decryption Terminal', navigate: 'Celestial Navigation', analysis: 'Cryptographic Analysis', missions: 'Historical Missions' };
+  const TITLES = { dashboard: 'Dashboard', encrypt: 'Observe & Encrypt', decrypt: 'Decryption Terminal', navigate: 'Celestial Navigation', analysis: 'Cryptographic Analysis', missions: 'Historical Missions' };
   let currentView = 'dashboard';
   function go(view) {
     currentView = view;
     const navKey = view === 'mission' ? 'missions' : view; // a field assignment lives under Missions
-    $$('.nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === navKey));
+    $$('.nav button').forEach((b) => { const on = b.dataset.view === navKey; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
     const i = Object.keys(TITLES).indexOf(navKey) + 1, title = view === 'mission' ? 'Field Assignment' : TITLES[view];
     $('#crumb').textContent = `${pad(i)} / ${title.toUpperCase()}`;
@@ -114,9 +114,9 @@
     if (view === 'encrypt') { drawObservatory(); renderStrip(); }
     if (view === 'analysis') renderAnalysis();
     if (view === 'missions') renderMissions();
-    if (view === 'navigate') drawNavMap();
+    if (view === 'navigate') { if (!nav.fix) { $('#nav-practice-box').hidden = false; $('#nav-sim').click(); $('#nav-fix').click(); } drawNavMap(); } // first visit: show a worked fix
     updateDock();
-    window.scrollTo({ top: 0 });
+    if (innerWidth <= 900) $('main').scrollIntoView(); else window.scrollTo({ top: 0 }); // on phones the nav sits above the content
   }
   $$('.nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
   document.addEventListener('click', (e) => { const g = e.target.closest('[data-goto]'); if (g) go(g.dataset.goto); });
@@ -210,7 +210,7 @@
         g.fillStyle = on ? '#e8a33d' : 'rgba(110,128,158,.65)'; g.fillText(con.name.toUpperCase(), x, y - 16);
         if (on) {
           g.font = '10px ' + getComputedStyle(document.body).getPropertyValue('--sans'); g.fillStyle = 'rgba(201,210,224,.75)'; g.textAlign = 'left';
-          vis.filter((p) => p.s.mag < 2.4).forEach((p) => g.fillText(p.s.name, p.x + 6, p.y + 6));
+          if (W >= 420) vis.filter((p) => p.s.mag < 2.4).forEach((p) => g.fillText(p.s.name, p.x + 6, p.y + 6)); // names pile up on phones
           g.textAlign = 'center';
         }
       }
@@ -521,6 +521,8 @@
     if (f.size > 1e6) { $('#dec-summary').innerHTML = '<div class="err">File too large for an ASTRA package (limit 1 MB)</div>'; return; }
     f.text().then(setPackageText); e.target.value = '';
   });
+  ['#dec-pkg', '#dec-secret'].forEach((s) => $(s).addEventListener('input', () => { if (!$('#dec-result').classList.contains('idle')) idleResult(IDLE); })); // a stale verdict must not outlive its inputs
+  $('#dec-secret').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#btn-decrypt').click(); });
   function idleResult(msg) { const r = $('#dec-result'); r.className = 'result idle'; r.textContent = msg; }
   const IDLE = 'Paste a package, or seal one in Encrypt and press Transfer.';
   $('#btn-clear').addEventListener('click', () => {
@@ -707,7 +709,7 @@
         <div><span>Stretch</span><b>PBKDF2-HMAC-SHA256 · ${pkg ? pkg.alg.iter.toLocaleString('en') : C.DEFAULT_ITER.toLocaleString('en')} iter · 32 B</b></div>
         <div><span>Salt (16 B, random)</span><b>${pkg ? esc(pkg.salt) : '— (per message)'}</b></div>
         <div><span>Extract + expand</span><b>HKDF-SHA256, IKM = S ‖ F</b></div>
-        <div><span>HKDF info</span><b>${esc(t.info || `ASTRA/1|AES-256-GCM|${fp.ids.join(',')}`)}</b></div>
+        <div><span>HKDF info</span><b>${esc(t.info || `ASTRA/2|AES-256-GCM|${fp.ids.join(',')}`)}</b></div>
         <div><span>Key ID (local only)</span><b>${esc(t.keyId || '—')}</b></div>
         <div><span>AEAD</span><b>AES-256-GCM · 96-bit random nonce · 128-bit tag</b></div>
         <div><span>Nonce</span><b>${pkg ? esc(pkg.nonce) : '—'}</b></div></div>
@@ -783,6 +785,7 @@
     r.className = 'result ok';
     r.innerHTML = `<div class="rh">${single ? 'POSITION FIXED' : 'TWO POSSIBLE POSITIONS'}</div>${shown.map(line).join('')}
       ${single ? '' : '<p class="small">Two circles cross twice. Add a third star, or take the one that matches where you roughly think you are.</p>'}
+      ${fix[0].cut < 15 ? `<p class="small warn">Weak cut: the star bearings differ by only ${fix[0].cut.toFixed(0)}°, so the circles nearly touch and a 0.1° reading error can move the fix by tens of km. Choose stars about 90° apart in azimuth.</p>` : ''}
       ${err !== null ? `<p class="small">Practice check: true site ${esc(truth.name)}, error <b>${err.toFixed(err < 10 ? 2 : 0)} km</b> (altitudes rounded to 0.1°, like a sextant reading).</p>` : ''}`;
     $('#nav-tag').textContent = `${sights.length} STARS · ${single ? 'UNIQUE' : 'AMBIGUOUS'}`;
   }
@@ -845,7 +848,7 @@
         <p class="brief">${esc(m.briefing)}</p>
         <div class="meta"><div>FROM <b>${esc(m.from)}</b></div><div>TO <b>${esc(m.to)}</b></div><div>SITE <b>${esc(m.site)}</b></div></div>
         <div class="row gap">
-          <button class="btn small primary" data-enter="${i}">Enter mission →</button>
+          <button class="btn small primary" data-enter="${i}" aria-label="Enter ${esc(m.codename)}">Enter mission →</button>
         </div></article>`).join('') + `<article class="panel mission"><div class="era">Your operation</div><h3>COMPOSE A DISPATCH</h3>
         <p class="brief">Choose any historical date (years 1–9999) and site, then seal your own fictional dispatch. The package never carries the sky, so give your recipient the sky together with the passphrase.</p>
         <div class="row gap"><button class="btn small primary" id="btn-compose">Open Encryption Terminal with template</button></div></article>`;
@@ -879,7 +882,7 @@
     SOUTHERNCROSS: 'the gate at Honeysuckle Creek tracking station', NORTHERNLANTERN: 'the security cordon round Höfði House',
   };
   const checkpointOf = (m) => CHECKPOINTS[m.id] || 'a checkpoint';
-  const redact = (html) => `<span class="redact">${html}</span>`;
+  const redact = (html) => `<span class="redact" aria-hidden="true">${html}</span>`; // hidden from screen readers too until accepted
   let job = null; // { m, sky, form, pkg, used: { obs, ids, pass } }
   function enterMission(i) {
     const m = MISSIONS[i], o = m.observation;
@@ -911,13 +914,14 @@
         <div class="stack">
           <article class="panel mstep" id="ms-1">
             <div class="panel-h"><h2>1 · Orders</h2></div>
-            <p class="small">Read your orders on the left. The key material is redacted until you accept. ${esc(m.to)} already knows the sky and the passphrase; they were agreed in person, long before today.</p>
+            <p class="small">Read your orders. The key material is redacted until you accept. ${esc(m.to)} already knows the sky and the passphrase; they were agreed in person, long before today.</p>
             <div class="row gap"><button class="btn primary" id="ms-accept">Accept assignment</button></div>
           </article>
           <article class="panel mstep" id="ms-2" hidden>
             <div class="panel-h"><h2>2 · Encrypt the dispatch</h2></div>
             <p class="small muted">Set the sky and passphrase exactly as in your orders. Get one wrong and ${esc(m.to)} cannot open it.</p>
             <div class="mencgrid"><div id="form-courier"></div><canvas class="msky" id="ms-sky" aria-label="Preview of the sky you entered"></canvas></div>
+            <button class="link small" id="ms-fill" type="button">Fill sky from orders</button>
             <label class="f" for="ms-pass">Passphrase</label>
             <div class="secret"><input type="password" id="ms-pass" autocomplete="off"><button class="btn small" data-reveal="ms-pass">show</button></div>
             <div class="row gap"><button class="btn primary" id="ms-encrypt">Encrypt dispatch</button></div>
@@ -933,7 +937,7 @@
           <article class="panel mstep" id="ms-4" hidden>
             <div class="panel-h"><h2>4 · Delivery</h2></div>
             <ol class="journey" id="ms-journey"></ol>
-            <div id="ms-verdict"></div>
+            <div id="ms-verdict" role="status" aria-live="polite"></div>
             <div class="row gap"><button class="btn small" id="ms-retry">Try again</button><button class="btn small" data-goto="missions">All missions</button></div>
           </article>
         </div>
@@ -949,7 +953,8 @@
       for (let k = n + 1; k <= 4; k++) $(`#ms-${k}`).hidden = true;
       $(`#ms-${n}`).hidden = false; $(`#ms-${n}`).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     };
-    $('#ms-accept').addEventListener('click', () => { $('#ms-orders').classList.add('declassified'); reveal(2); drawPreview(); });
+    $('#ms-accept').addEventListener('click', () => { $('#ms-orders').classList.add('declassified'); $$('#ms-orders .redact').forEach((r) => r.removeAttribute('aria-hidden')); reveal(2); drawPreview(); });
+    $('#ms-fill').addEventListener('click', () => { Object.assign(job.sky, stateFrom(m.observation, m.constellations)); job.form.sync(); drawPreview(); }); // passphrase stays manual
     $('#ms-encrypt').addEventListener('click', async () => {
       const btn = $('#ms-encrypt'), err = $('#ms-err');
       err.hidden = true; btn.disabled = true; btn.textContent = 'Encrypting…';
@@ -964,7 +969,7 @@
       } catch (e) { err.textContent = e.message; err.hidden = false; } finally { btn.disabled = false; btn.textContent = 'Encrypt dispatch'; }
     });
     $('#ms-go').addEventListener('click', () => deliver(reveal));
-    $('#ms-retry').addEventListener('click', () => enterMission(i));
+    $('#ms-retry').addEventListener('click', () => { $('#ms-out').hidden = true; reveal(2); }); // keep what was typed
     go('mission');
   }
 
@@ -975,7 +980,7 @@
     if (used.obs.lat !== want.lat || used.obs.lon !== want.lon) out.push('place');
     if (used.obs.refraction !== want.refraction) out.push('refraction setting');
     if (used.ids.join() !== FP.canonicalIds(m.constellations).join()) out.push('constellations');
-    if (used.pass.normalize('NFC') !== m.passphrase.normalize('NFC')) out.push('passphrase');
+    if (C.normalizePassphrase(used.pass) !== C.normalizePassphrase(m.passphrase)) out.push('passphrase');
     return out;
   }
 
@@ -1013,7 +1018,7 @@
     let ok = false, title, body;
     if (compromised) { title = 'MISSION FAILED · DISPATCH COMPROMISED'; body = `You carried ${esc(extras.join(' and '))}. The ciphertext is safe to carry only because the key never travels with it.`; }
     else if (!carry.pkg) { title = 'MISSION FAILED · NOTHING DELIVERED'; body = 'The encrypted package is the one thing that has to travel.'; }
-    else if (plaintext === null) { title = 'MISSION FAILED · RECIPIENT CANNOT DECRYPT'; body = `You encrypted with a different ${esc(mismatch.join(', ') || 'key')} than the one agreed. Re-encrypt using exactly the values in your orders.`; }
+    else if (plaintext === null) { title = 'MISSION FAILED · RECIPIENT CANNOT DECRYPT'; body = `You encrypted with a different ${esc(mismatch.join(', ') || 'key')} than the one agreed. Re-encrypt using exactly the values in your orders.${extras.length ? ` Worse, the guards also copied ${esc(extras.join(' and '))}: that secret is burned.` : ''}`; }
     else if (extras.length) { title = 'DELIVERED · BUT A SECRET IS BURNED'; body = `${esc(m.to)} read the dispatch, but the enemy now holds ${esc(extras.join(' and '))}. ${esc(m.to)} already knew it, so it never needed to travel, and every future dispatch on this key is at risk.`; }
     else { ok = true; title = 'MISSION COMPLETE'; body = 'You carried only the ciphertext. The guards copied it and learned nothing; the recipient rebuilt the key from the sky and passphrase agreed in advance.'; }
     V.innerHTML = `<div class="result ${ok ? 'ok' : 'bad'}"><div class="rh">${title}</div><p>${body}</p>${plaintext !== null ? `<pre>${esc(plaintext)}</pre>` : ''}</div>`;
@@ -1034,16 +1039,20 @@
 
   const sys = (rows) => { $('#sys-status').innerHTML = rows.map(([k, v, c]) => `<div><span>${k}</span><b class="${c || ''}">${v}</b></div>`).join(''); };
   const hasCrypto = !!(window.crypto && crypto.subtle);
-  const baseRows = [['Catalogue', `${nStars} stars · Hipparcos J2000`], ['Constellations', `${CONSTELLATIONS.length} bundled locally`], ['Network calls', '0 · CSP connect-src none', 'ok'], ['Crypto provider', hasCrypto ? 'WebCrypto (native)' : 'unavailable', hasCrypto ? 'ok' : 'bad']];
+  const baseRows = [['Catalogue', `${nStars} stars · Hipparcos J2000`], ['Constellations', `${CONSTELLATIONS.length} bundled locally`], ['Network calls', '0 · CSP: local files only', 'ok'], ['Crypto provider', hasCrypto ? 'WebCrypto (native)' : 'unavailable', hasCrypto ? 'ok' : 'bad']];
   sys([...baseRows, ['Golden-vector self-test', 'running…']]);
   (async () => { // known-answer test: a package generated by Node.js must open here, with an identical fingerprint
     try {
       const fp = await FP.fingerprint(DEMO.observation, DEMO.constellations);
       const out = await C.decrypt({ package: DEMO.package, passphrase: DEMO.passphrase, observation: DEMO.observation, constellations: DEMO.constellations });
-      const ok = fp.hex === DEMO.fingerprint && out.plaintext === DEMO.plaintext;
+      let match = 0; // every mission plus 200 random skies, fingerprinted by Node.js at build time
+      const known = [...MISSIONS, ...(window.AstraVectors || [])];
+      for (const v of known) if ((await FP.fingerprint(v.observation, v.constellations)).hex === v.fingerprint) match++;
+      const ok = fp.hex === DEMO.fingerprint && out.plaintext === DEMO.plaintext && match === known.length;
+      const engine = (navigator.userAgent.match(/(Firefox|Edg|Chrome|Safari)\/[\d.]+/) || ['this browser'])[0];
       $('#pill-selftest').innerHTML = `<i class="dot ${ok ? 'ok' : 'bad'}"></i>SELF-TEST ${ok ? 'PASS' : 'FAIL'}`;
-      $('#st-self').innerHTML = ok ? '<span class="ok">PASS</span> Node ≡ browser' : '<span class="bad">FAIL</span>';
-      sys([...baseRows, ['Golden-vector self-test', ok ? 'PASS · Node.js ≡ this browser' : 'FAIL · fingerprint mismatch', ok ? 'ok' : 'bad'], ['Fingerprint algorithm', FP.VERSION]]);
+      $('#st-self').innerHTML = ok ? `<span class="ok">PASS</span> ${known.length} skies match` : '<span class="bad">FAIL</span>';
+      sys([...baseRows, ['Known-answer self-test', `${ok ? 'PASS' : 'FAIL'} · ${match}/${known.length} fingerprints Node.js ≡ ${esc(engine)}`, ok ? 'ok' : 'bad'], ['Fingerprint algorithm', FP.VERSION]]);
     } catch (e) {
       $('#pill-selftest').innerHTML = '<i class="dot bad"></i>SELF-TEST FAIL';
       $('#st-self').innerHTML = '<span class="bad">FAIL</span>';
