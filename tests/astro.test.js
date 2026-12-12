@@ -74,4 +74,12 @@ test('celestial fix recovers the observer from measured star altitudes', () => {
   const two = A.celestialFix(o.jd, three.slice(0, 2), true);
   assert.strictEqual(two.length, 2);
   assert.ok(two.some((c) => Math.abs(c.lat - o.lat) < 0.01 && Math.abs(c.lon - o.lon) < 0.01), JSON.stringify(two));
+  assert.ok(two[0].cut > 60, 'good crossing angle');
+  // Betelgeuse and Sadr sit almost opposite each other: the circles nearly touch, so the cut is weak.
+  const weak = A.celestialFix(o.jd, [star('ORI', 'betelgeuse'), star('CYG', 'sadr')].map(sight), true);
+  assert.ok(weak[0].cut < 15, JSON.stringify(weak));
+  // Refraction off: the sightings are true altitudes.
+  const trueSight = (s) => { const p = prec(s.ra, s.dec); return { ra: s.ra, dec: s.dec, alt: A.altAz(lst - p.ra, p.dec, o.lat).alt }; };
+  const [plain] = A.celestialFix(o.jd, [star('UMA', 'dubhe'), star('ORI', 'betelgeuse'), star('CAS', 'schedar')].map(trueSight), false);
+  assert.ok(Math.abs(plain.lat - o.lat) < 0.01 && Math.abs(plain.lon - o.lon) < 0.01, JSON.stringify(plain));
 });

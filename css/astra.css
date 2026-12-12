@@ -1,7 +1,7 @@
 :root {
   --bg: #06080c; --bg2: #0a0e15; --panel: #0c111a; --panel2: #0f1622; --line: #1a2333; --line2: #243049;
   --navy: #0f1b30; --midnight: #142340;
-  --ink: #c9d2e0; --ink2: #8a96aa; --ink3: #5a667c;
+  --ink: #c9d2e0; --ink2: #8a96aa; --ink3: #76829a; /* 4.7:1 or better on every panel (WCAG AA) */
   --amber: #e8a33d; --amber2: #f2c879; --amberdim: rgba(232, 163, 61, .14);
   --red: #d9453b; --reddim: rgba(217, 69, 59, .12); --green: #6fbf8e; --greendim: rgba(111, 191, 142, .1);
   --star: #9fb7d9;
@@ -317,3 +317,15 @@ pre.canonical .hl { color: var(--amber2); }
 .redact code { color: transparent; }
 .declassified .redact { background: transparent; color: #8a1d14; user-select: auto; }
 .declassified .redact code { color: #8a1d14; font-weight: 700; }
+
+/* judge feedback: pitch, phones, dossier stamp */
+.pitch { font: 600 17px var(--sans); color: var(--amber2); margin: 0 0 8px; letter-spacing: .01em; }
+.scrollx { overflow-x: auto; }
+.dossier { padding-bottom: 56px; }
+.result .warn, p.warn { color: var(--amber); }
+@media (max-width: 480px) {
+  .fgrid3 { grid-template-columns: 1fr 1fr; } .fgrid3:not(.loc) > div:nth-child(3) { grid-column: 1 / -1; }
+  .fgrid3.loc { grid-template-columns: 1fr 1fr; } .fgrid3.loc > div:first-child { grid-column: 1 / -1; }
+  .statbar { grid-template-columns: 1fr 1fr; } .stat b { white-space: normal; overflow-wrap: anywhere; }
+  .dock { top: auto; bottom: 12px; transform: none; writing-mode: horizontal-tb; padding: 10px 14px; }
+}
