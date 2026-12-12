@@ -88,6 +88,8 @@ test('malformed input is rejected with clear errors, not crashes', async () => {
   fmt('not json');
   fmt('{"astra":2}');
   fmt({ ...pkg, extra: 1 });
+  fmt({ ...pkg, alg: { ...pkg.alg, extra: 1 } });
+  fmt({ ...pkg, observation: { ...pkg.observation, note: 'x' } });
   fmt({ ...pkg, nonce: 'AAAA' });
   fmt({ ...pkg, alg: { ...pkg.alg, iter: 10 } });
   fmt({ ...pkg, alg: { ...pkg.alg, aead: 'AES-128-CBC' } });
