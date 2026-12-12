@@ -33,9 +33,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "7SyHg+z+xvtSKh9IIb+CWg==",
-      "nonce": "1Hhl601fMAg8MK4I",
-      "ct": "wYx7Q7lcjHHb6CETXkiqg5Z6z2RWMA0V7ad/SugXk/dKWmQjxY8/Rn8qsWPfEZ1lsWO908dHjzwPvoPxP5VskjAk65cbCyG+wfTMZKtg8KDVimnmkVHmVizqvQWowxwQKHJkTav86Cwyi2LK3mHksDvnB9PDlk9eVTbefgTV8pbH7PFxvLMoXjOtg+ylxojtlVkIEYDJfEMhH2rW0dHMVWmK36grhdzT9Dl+b33duirtQ8nsoVx+k+ukjgu0CMOgBG3HRV7qB0TWn4mbUXjVYUlVUkMqv0IuAdZOKOqZkZHabRfkXab9X41szFnXzTUIUcq+bmbJUn/S2nhfmnamE3Zw7chWNTYHGv2Mlliu8X9B1zzjuiBwA4qLqwRcWgA/lG4a7X5AXN85bmju7cIFQPUnq+DCf4Quq4zBHwqRrc9/+PQRDdAMz1Elkf5kMKtSxVmlMNKu5NvQl5nkBHQelkBs4T8="
+      "salt": "OGn4PbcwxM6cffpJYYfWeQ==",
+      "nonce": "dKPQZXu+sh6GzoMK",
+      "ct": "a1QHpoteXqAJR6zXflgkj9wkLyzZ9RQ0ybfipbgZE+brKtWAoMSufleBsVsdB2Ho2D7cGfxcHlqUkTJTi+mgvcSlNaA3HBYQ6t0hDXaYJH0EsKYYuLlO/Tql9UZvffvZBp67ntaFJzxLuJQSLD+SjRa+N47tlVDkqGGVg2Wcedy+AVLTykRQAoFAA5Y3fl4UGD83sBfP4uZfPDaLImXdCpqqAkPD4+hOQiuhPrraKaHtA2BfR9+eyrtNKQ605aRYbmWfNAN+fDRniiuVXtmAMOyBBeFTeGXJNt5nOmNZ5h14hKO31zZKACMdBod/rI1gT+ZlnHqPIH0R8eS+cY91xwkTgwPuL8t/pwPRSk4nDdoY6A+NqA/WHqK9VQ66SYqR5a34LlA04FCSjpHC6NXxhzqWMY4UIS1WtZYNf5V8g0HpRRFMO2ot43pXnaJuUfpBzOIQmO0UfoDXBrNUtKqhMucBp2k="
     }
   },
   {
@@ -45,7 +45,7 @@
     "from": "GANNET",
     "to": "HERON",
     "site": "Alfama, Lisbon",
-    "briefing": "HERON memorised the parameters before leaving London: Orion and Canis Major over the Alfama rooftops (38.7139 N, 9.1334 W) at 21:30 UTC on 15 January 1943, refraction ON. Passphrase: \"the tide turns at Belem\". Enter them by hand in the Decryption Terminal.",
+    "briefing": "HERON memorised the parameters before leaving London: Orion and Canis Major over the Alfama rooftops (38.7139 N, 9.1334 W) at 21:30 UTC on 15 January 1943, refraction ON. Passphrase: \"the tide turns at Belem\".",
     "passphrase": "the tide turns at Belem",
     "observation": {
       "utc": "1943-01-15T21:30:00Z",
@@ -68,9 +68,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "tCVJCcWwbep7UwlpxjNNvQ==",
-      "nonce": "IuF6SyrDMfXoz2ii",
-      "ct": "DA/2AXHQyP8rUBrolI/PvXznmd5tCgaFNgWwWv7hS9/Bv6Xt2dfyDBUEaM6saZrNI4G+1F2OZ2bmS032G5obfa4zZr6+/gB+7qv7VAGLSV0so3TX9XGwo+gJvydSGlAFg6b4wBt/qMyIa46fgsDhqvqU2bULVt80lLK9IoHWU/RxkAR+e6y5Xlj1cV+X6ENxRCczi+YTfq5aCgrjoKuHVhjKtQ6WFuBI+4wize73moGXLqXDQG55+9cGUFWyVmPj+mio3d4hEsWgQXSKv20YRZF8ky6LAawyE2UCoqBqdMmUwU+uIuhG"
+      "salt": "UsTVf2TTKXFIUNcxpGIasQ==",
+      "nonce": "kyywWlFZC6cRjgaa",
+      "ct": "yQ+AgZn0JPoy/crfULfHBkrXpCOUNNMPMMHP+dx7xPToKKzPM7jUT5GgSmH7E1wL3jlnV/qWMvkOI+u4AZUfclghqAyM5tF0Ds3NRGwIz6/OjHE19el/EAcndPxk4FZjPS9wR99UWcLQHW8/GB3jtwCdahobged/ymZDbzphLSkPC9o4tsBEbFm61cD4UpyiPoVynKOo6UpBeDY7u6XXFX0eWYPSLlFN1iKcJHCz+1OIJOZCm275V/W/C/uFFXVahfIQaPxDX7q8opA654W+1ZOYfK/l5LT1qkluokDVrDWW1T8mfaSb"
     }
   },
   {
@@ -104,9 +104,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "aH3SVBCj5qfoLNE7idCQtA==",
-      "nonce": "93YwOGkGvyuE0ksV",
-      "ct": "3cxIcpdJMiHRal9MKkG5rdvzkPdKbXfy9R7if85CK2q8iJ1HDyVKcIyZTvI48Rr89D9vy7J63fPnHjewgWCmFmqgaO3X6FE3HYiIiXpW2JWsOeFdwDvrNr1uQlRU4Nf0HD56HbKHwsHML1paqbVJAKv6CMz8C5NBYWuzAGqhkbnVI6jaz7SksKO55fnRLZoXPEeuaELSaaUTdUVsRkmscNd/oLggWYRPHu5VPfNtq5jbspoQGg=="
+      "salt": "Xw710ASK3RsAfvZEs4NjZw==",
+      "nonce": "sjSw84YAN2KUUQ3Y",
+      "ct": "6QzWnE7J2pKOoeNCPaogECm0uKs/yzH6Bk+fPzCMaJqkQlyfkk3ePLu78JrjG4VWZ8fdhj8Z2b/R2C+YyOmwmXlbZMJ504YFtQ5e+aAguOaSFRsPCiAcHp+OJDTzin1OPueP3+MjlxOvKjaNXlAqqYhLfPoRBYOm2cnddznEjQkj3OCzsg+Hj7pQNBXog85MDLc4R2oiI6ZMuV3OiKz4e/a41Xt8XBiK7L1nZh9OF8msZ/iFaw=="
     }
   },
   {
@@ -139,9 +139,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "VY0vLMQn8dQdS5gqeUA5eA==",
-      "nonce": "4M8uHwZx0jTThCVF",
-      "ct": "jA4m1FgUP+aHMz0TVLg6tV5X91Xcqo8OyDHxjcQ9mDvfMKJbHaYbgi8Q60VqZle3BOY2QMtyvHLvSifJjeQoT6SV8ZLJ/hEG6o8oGfg+1ZLtbxSq2ymp4cNxyik0cmKbv530ngN0m/NsIpljNERT9og3FQ/UX5eFhrnBQv8wGzCE82PuBa/r64GjZVrR+tobIzWhLO7EVmgw5xeEDLxYKaRlnOnHqkTh0T12gl3iTEHf"
+      "salt": "9bWK50XNtLEbFXqP8ApoMQ==",
+      "nonce": "9+YOI9XOa3Sf54Ql",
+      "ct": "nxJNYNYSArh+Xv4WPdC5l2GwjdWvpngt2+HI2wEu14rr36/gqvcSoN9Idoz/fWixOj2w6RODD8tCrrQL1gJX/FCXC5wl0bp69qDLwNHEZ9OqnuR3iitZCxKc/woSMxdxvZac8mYyRa6IrrbLo6WHxjg9YlCwgfOKBU3aPnus3F7wgIMo1mummX8AoidOV9k0kUcbXIFzfyYblA29OwJ4koPBWN4hvUbO27b7CFeK/JNx"
     }
   },
   {
@@ -175,9 +175,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "C4Gjo7V3b6Irtr9r2uvBHQ==",
-      "nonce": "NTx7uVNJPyFiZkSo",
-      "ct": "n9BMBjtop4GuTrpvDVocKgw1M2aBjjrbrzu5ki40UrCupTgRgb4IyjKlzzHDRVMh6saDGWwV6IIGgY8A5d0BdfZBnwYCXRJBMX1IEhDT4UN/5EPgrMxGm3PBCZdQC1i8VfwH4SwmNYjucGq7xSt3A5+Q32+BD4Yc4uTjHCvzI5G4JXEX3wFo73rYcR+WObz7t6u3oWvrR2jJYe5BWEYXvw=="
+      "salt": "pRRN7u8QwBWU776NxOp3+g==",
+      "nonce": "175uM8CZOndKbDhh",
+      "ct": "sQhNDeq5tFl1fwknRrAXkT9z5SPdM2cWDTl2m2WUVT3zkFvINn79OgDR8LVj6HOI/4GGnkZS8CuUSeGC94NWSex6bX+cAjIvwIiJ8nLQQ1h7e2+Dq5kzG+MnxlR09sgtcvv3pF8ZmX+F/MN54/KCJHsVIbfF4MZGtNgTyMPi0vVSSUZu2CWerJb2rqOdGU8S9zMFvtRuh3POfXmLyzfkcQ=="
     }
   }
 ];
