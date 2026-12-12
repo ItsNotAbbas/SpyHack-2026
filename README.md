@@ -14,7 +14,7 @@ No dependencies, no build step, no network.
 
 ```powershell
 npm start          # serves the app at http://127.0.0.1:8765 (python -m http.server)
-npm test           # 27 automated tests (Node.js ≥ 20)
+npm test           # 35 automated tests (Node.js ≥ 20)
 ```
 
 You can also open `index.html` directly from disk. Every script is a classic local file, and WebCrypto runs in `file://` contexts in Chromium and Firefox. If your browser refuses, use `npm start`.
@@ -26,8 +26,8 @@ The **Intelligence Dashboard** opens with the demonstration ready. Press **▶ R
 | Section | What it does |
 |---|---|
 | 01 Intelligence Dashboard | Live Agent A → Agent B demo (Operation Astrolabe), then a 7-trial **failure matrix**, a status strip (sky, fingerprint, operations, self-test), and a folded activity log and system status |
-| 02 Observe & Encrypt | One form drives everything. Pick constellations, date/time/zone and site, and the zenith-centred sky plot (11 constellations, 80 stars) and fingerprint update live. Also: hover/click star readout, time scrubber with animation, **snapshot comparison** (ghost overlay, star-bin and fingerprint-bit diff), and a folded **temporal reconstruction** strip (T₀, +2 h, +1 day, +3 months, +1 year, ±1000 years). Beside it, **real sky photographs** of each selected constellation, turned to how it looks at that moment and place (zenith up), with optional figure lines, and greyed when below the horizon. Then message (with template), passphrase, Encrypt, armored, JSON or **NUMBERS** output (no sky inside), a **▶ Transmit** button that reads the five-figure groups aloud like a shortwave numbers station (Web Audio interval signal + the browser's local speech voice), copy, `.astra` export, and a side **Transfer to Decrypt** tab that moves the package, sky and passphrase across in one press |
-| 03 Decryption Terminal | Starts empty. Paste or import a package (armored, JSON, or five-figure groups copied down by ear; the check group catches a mis-copied figure), or press the side **Import from Encrypt** tab. Enter the agreed sky (independent reconstruction), a "tamper 1 bit" button, and plaintext recovery or authentication failure |
+| 02 Observe & Encrypt | One form drives everything. Pick constellations, date/time/zone and site, and the zenith-centred sky plot (11 constellations, 80 stars) and fingerprint update live. Also: hover/click star readout, time scrubber with animation, **snapshot comparison** (ghost overlay, star-bin and fingerprint-bit diff), and a folded **temporal reconstruction** strip (T₀, +2 h, +1 day, +3 months, +1 year, ±1000 years). Beside it, **real sky photographs** of each selected constellation, turned to how it looks at that moment and place (zenith up), with optional figure lines, and greyed when below the horizon. Then message (with template), passphrase, Encrypt, armored, JSON or **NUMBERS** output (no sky inside), a **📡 Send by sound** button that plays the package as tones for a second machine to hear (live spectrogram), a **▶ Transmit** button that reads the five-figure groups aloud like a shortwave numbers station (Web Audio interval signal + the browser's local speech voice), copy, `.astra` export, and a side **Transfer to Decrypt** tab that moves the package, sky and passphrase across in one press |
+| 03 Decryption Terminal | Starts empty. **📡 Listen** decodes a package from the microphone, or paste or import one (armored, JSON, or five-figure groups copied down by ear; the check group catches a mis-copied figure), or press the side **Import from Encrypt** tab. Enter the agreed sky (independent reconstruction), a "tamper 1 bit" button, and plaintext recovery or authentication failure |
 | 04 Celestial Navigation | The "where am I?" half of going dark. Enter the UTC time and the measured altitudes of two or three catalogue stars and ASTRA fixes your latitude and longitude (circles of equal altitude, global grid search then refinement, refraction removed). Draws the circles of position on a world grid, flags the two-way ambiguity of a two-star fix, and names the nearest known site. **Practice from a site** computes what a sextant would read (rounded to 0.1°) so you can check the error, typically a few km |
 | 05 Cryptographic Analysis | Key-derivation tree, canonical observation (JD, GMST, LST), star table (J2000 → of date → alt/az), every canonical feature line and digest, composite record, KDF parameters, AAD, security notes |
 | 06 Historical Missions | Five fictional scenarios (Berlin 1983, Lisbon 1943, Havana 1962, Canberra 1969, Reykjavík 1986). **Enter mission** opens a field assignment where you play the courier: read your orders, a typed and stamped dossier whose key material stays redacted until you accept, (dispatch, agreed sky, passphrase), encrypt the dispatch by entering the sky yourself, pack your satchel, and cross a named checkpoint (Checkpoint Charlie, a PVDE post in 1943 Lisbon, and so on) that copies everything you carry. Real decryption decides the outcome: carry only the encrypted package to succeed. Carrying the plaintext, or package + passphrase + sky, compromises the dispatch; carrying the passphrase or sky "burns" a secret the recipient already had; a wrong sky or passphrase leaves the recipient unable to decrypt. Completed missions are remembered in local storage |
@@ -39,6 +39,7 @@ js/catalog.js         Hipparcos J2000 star catalogue and stick figures (bundled 
 js/astro.js           Julian Day, GMST, IAU-1976 precession, alt/az, refraction (Meeus)
 js/fingerprint.js     ASTRA-FP/1 fingerprint
 js/crypto.js          PBKDF2 → HKDF → AES-256-GCM, package format, validation
+js/modem.js           over-the-air modem: package → tones → package (Goertzel receiver)
 js/missions.js        GENERATED fictional scenarios with pre-built packages (golden vectors)
 js/vectors.js         GENERATED 200 random skies with Node.js fingerprints (browser known-answer test)
 js/photos.js          GENERATED framing for the bundled photographs
@@ -109,6 +110,20 @@ C  = AES-256-GCM(K, nonce = 96 random bits, AAD = canonical header)    128-bit t
 
 The package **never** names the sky. Constellations, date, time, place and the refraction setting travel out of band together with the passphrase. A package carrying `observation` or `constellations` fields is rejected as malformed.
 
+## Over the air: two machines, no network
+
+ASTRA can send a sealed package from one machine to another as sound, like a numbers station that actually carries data.
+
+**Live demo with two laptops** (both serving ASTRA with `npm start`, so the microphone is allowed on localhost):
+1. Laptop B: **Decrypt → 📡 Listen**, and allow the microphone.
+2. Laptop A: write a short dispatch, **Encrypt**, then **📡 Send by sound**. Hold the laptops within a few metres.
+3. Both screens show the tones as a scrolling spectrogram. B fills the package in as five-figure groups when the CRC checks out.
+4. On B, enter the agreed sky and passphrase and **Decrypt**. Nothing crossed a network; only sound crossed the room.
+
+One laptop works too: open ASTRA in two tabs, listen in one, send from the other.
+
+**How it works** (`js/modem.js`). The package's compact binary form (the same bytes as the numbers groups) is framed with a length and a CRC-32 and protected by Reed-Solomon error correction (each 48-byte block carries 16 parity bytes). It is sent one byte per 40 ms symbol as two simultaneous tones, one per nibble: 16 tones in 1.0–4.1 kHz and 16 in 4.3–7.4 kHz. Even and odd symbols use tone sets 100 Hz apart, so the reverb of one symbol never lands on a tone the next is choosing between, and each tone is scored by how much it rose since two symbols earlier, which cancels the room's ringing. A four-note start chord wakes the receiver; it then searches half a second for a known 8-symbol training pattern and locks its clock to it, so a missed or false trigger costs nothing (the old "asks for a repeat after one second" failure). Uncertain symbols are retried as Reed-Solomon erasures, so a block repairs up to 8 wrong bytes, or up to 16 the detector flagged. Through a simulated room (small laptop speaker, half a second of reverb, background voices as loud as the signal) it decoded 57 of 60 trials (the old design managed 3 of 15), and the receiver re-finds its symbol clock every 12 symbols, so drifting sound cards and browsers that drop audio under load do not break it. Throughput is about 200 bit/s: a one-line dispatch takes about 5 seconds, the long demo dispatch about 23. A garbled reception fails the CRC and asks for a repeat; AES-GCM then authenticates the package itself, so a bad copy can never produce wrong plaintext.
+
 ## Demonstration scenario: Operation Astrolabe
 
 CARDINAL (Agent A) and HALCYON (Agent B) agreed on the passphrase `KESTREL WALTZ UNDER CASSIOPEIA` and on Orion, Ursa Major and Cassiopeia seen from Teufelsberg, West Berlin (52.4977 N, 13.2414 E) at 23:00:00 UTC on 8 November 1983. Agent A seals a dispatch. Agent B reconstructs the sky, regenerates an identical fingerprint and decrypts. The failure matrix then runs one trial per change:
@@ -135,7 +150,7 @@ CARDINAL (Agent A) and HALCYON (Agent B) agreed on the passphrase `KESTREL WALTZ
 
 **Why a shared secret is still required.** Astronomy is public and deterministic. Anyone who guesses the parameters recomputes F. Even uniformly random parameters give fewer than about 2⁶⁰ combinations, and human choices give far fewer. The passphrase, stretched by PBKDF2, supplies the confidentiality; the sky never supplies it on its own.
 
-**Fit for the "Going Dark" challenge.** No internet, power or signal: ASTRA needs none. Keys are agreed face to face, messages travel as five-figure groups over voice radio or on paper, and the Navigate view turns a few star sightings into a position. Nothing is centralised.
+**Fit for the "Going Dark" challenge.** No internet, power or signal: ASTRA needs none. Keys are agreed face to face, messages travel as sound between two machines, as five-figure groups over voice radio, or on paper, and the Navigate view turns a few star sightings into a position. Nothing is centralised.
 
 **Relevance to offline intelligence communication.** Everything runs offline from local files: the catalogue, the ephemeris maths and the crypto. Parameters can be agreed face to face years in advance and recovered from memory or a printed almanac. Packages are plain ASCII and survive paper, QR, radio or sneakernet, and packages reveal nothing about the sky they need.
 

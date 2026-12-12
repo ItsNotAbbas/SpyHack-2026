@@ -447,6 +447,83 @@
     })();
   }
   $('#btn-transmit').addEventListener('click', transmit);
+
+  /* ---------- over the air: the package as tones, speaker to microphone, no network ---------- */
+  const AC = window.AudioContext || window.webkitAudioContext;
+  // Scrolling spectrogram, 600–7600 Hz, low at the bottom: the two data tones show as twin staircases.
+  function waterfall(cv, analyser, rate) {
+    const g = cv.getContext('2d'), bins = new Uint8Array(analyser.frequencyBinCount), hz = rate / analyser.fftSize;
+    let raf = 0;
+    const draw = () => {
+      const W = cv.clientWidth, H = cv.clientHeight;
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; g.fillStyle = '#05070b'; g.fillRect(0, 0, W, H); }
+      g.drawImage(cv, -2, 0);
+      analyser.getByteFrequencyData(bins);
+      for (let y = 0; y < H; y++) {
+        const v = Math.max(0, bins[Math.round((600 + ((H - y) / H) * 7000) / hz)] / 255 - 0.45) / 0.55; // floor the noise so tones stand out
+        g.fillStyle = `rgb(${Math.round(6 + 234 * v)},${Math.round(8 + 160 * v * v)},${Math.round(12 + 40 * v * v * v)})`;
+        g.fillRect(W - 2, y, 2, 1);
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }
+  const airStatus = (box, html, cls = '') => { const s = $('.air-status', box); s.className = `air-status ${cls}`; s.innerHTML = html; };
+
+  let airTx = null;
+  $('#btn-air').addEventListener('click', () => {
+    const btn = $('#btn-air'), box = $('#air-tx');
+    if (airTx) { airTx.stop(); return; }
+    if (station) station.stop();
+    const ac = new AC(), bytes = C.packageBytes(lastPkg), pcm = AstraModem.synth(bytes, ac.sampleRate);
+    const buf = ac.createBuffer(1, pcm.length, ac.sampleRate); buf.getChannelData(0).set(pcm);
+    const src = ac.createBufferSource(), an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0;
+    src.buffer = buf; src.connect(an).connect(ac.destination);
+    box.hidden = false; const stopDraw = waterfall($('.waterfall', box), an, ac.sampleRate);
+    const secs = pcm.length / ac.sampleRate, t0 = ac.currentTime;
+    const tick = setInterval(() => airStatus(box, `TRANSMITTING · ${bytes.length} bytes · ${Math.max(0, Math.ceil(secs - (ac.currentTime - t0)))} s left · keep the receiver within a few metres`, 'amber'), 250);
+    airTx = { stop() { clearInterval(tick); stopDraw(); try { src.stop(); } catch { /* already ended */ } ac.close(); airTx = null; btn.textContent = '📡 Send by sound'; airStatus(box, 'Transmission stopped.'); } };
+    src.onended = () => { if (airTx) { airTx.stop(); airStatus(box, `SENT · ${bytes.length} bytes in ${secs.toFixed(1)} s. No network was used.`, 'ok'); } };
+    src.start(); btn.textContent = '■ Stop sending';
+    log('enc', `AIR · ${bytes.length} bytes as ${Math.round(secs)} s of tones`);
+  });
+
+  let airRx = null;
+  async function listen() {
+    const btn = $('#btn-listen'), box = $('#air-rx'), bar = $('.air-bar i', box);
+    if (airRx) { airRx.stop(); return; }
+    box.hidden = false;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { airStatus(box, 'This page cannot use the microphone here. Open it at http://localhost (npm start) or over https.', 'bad'); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } // speech filters would erase the tones
+    catch (e) { airStatus(box, `Microphone unavailable: ${esc(e.message)}`, 'bad'); return; }
+    const ac = new AC(), mic = ac.createMediaStreamSource(stream), an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0;
+    const proc = ac.createScriptProcessor(4096, 1, 1), mute = ac.createGain(); mute.gain.value = 0;
+    mic.connect(an); mic.connect(proc); proc.connect(mute).connect(ac.destination);
+    const stopDraw = waterfall($('.waterfall', box), an, ac.sampleRate);
+    bar.style.width = '0';
+    airStatus(box, 'LISTENING · waiting for a carrier tone…', 'amber');
+    const rx = new AstraModem.Receiver(ac.sampleRate, (e) => {
+      if (e.type === 'sync') { bar.style.width = '0'; airStatus(box, 'CARRIER FOUND · receiving…', 'amber'); }
+      if (e.type === 'progress') { bar.style.width = `${(100 * e.got) / e.total}%`; airStatus(box, `RECEIVING · ${Math.round((100 * e.got) / e.total)}% · ${Math.ceil(e.secsLeft)} s left`, 'amber'); }
+      if (e.type === 'error') airStatus(box, `${esc(e.message)} · still listening`, 'bad');
+      if (e.type === 'done') {
+        try {
+          const pkg = C.packageFromBytes(e.bytes);
+          $('#dec-pkg').value = C.toNumbers(pkg); $('#dec-pkg').dispatchEvent(new Event('input'));
+          airStatus(box, `RECEIVED · ${e.bytes.length} bytes, CRC good${e.fixed ? `, ${e.fixed} noisy bytes repaired` : ''}. Copied below as figures. Enter the agreed sky and passphrase, then Decrypt.`, 'ok');
+          log('ok', `AIR · received ${e.bytes.length} bytes`);
+          airRx.stop(false);
+        } catch (err) { airStatus(box, `${esc(err.message)} · still listening`, 'bad'); }
+      }
+    });
+    proc.onaudioprocess = (ev) => rx.push(ev.inputBuffer.getChannelData(0));
+    airRx = { stop(reset = true) { proc.onaudioprocess = null; stopDraw(); stream.getTracks().forEach((t) => t.stop()); ac.close(); airRx = null; btn.textContent = '📡 Listen'; if (reset) airStatus(box, 'Stopped listening.'); } };
+    btn.textContent = '■ Stop listening';
+    log('dec', 'AIR · listening on the microphone');
+  }
+  $('#btn-listen').addEventListener('click', listen);
   $$('#view-encrypt .seg button').forEach((b) => b.addEventListener('click', () => {
     if (station) station.stop();
     outFmt = b.dataset.fmt; $$('#view-encrypt .seg button').forEach((x) => x.classList.toggle('on', x === b)); showOut();
@@ -459,7 +536,9 @@
       const res = await C.encrypt({ plaintext: encPlain.value, passphrase: encSecret.value, observation: obs, constellations: ids });
       lastPkg = res.package; showOut();
       if (station) station.stop();
-      ['#btn-copy', '#btn-download', '#btn-transmit'].forEach((s) => { $(s).disabled = false; });
+      if (airTx) airTx.stop();
+      ['#btn-copy', '#btn-download', '#btn-transmit', '#btn-air'].forEach((s) => { $(s).disabled = false; });
+      $('#btn-air').title = `Play the package as ${Math.round(AstraModem.duration(C.packageBytes(res.package).length))} s of tones; a second machine running ASTRA hears it through its microphone`;
       lastSent = { pkg: res.package, state: copyState(mission), secret: encSecret.value };
       updateDock();
       lastTrace = { kind: 'ENCRYPT', ok: true, fp: res.trace.fp, keyId: res.trace.keyId, info: res.trace.info, aad: res.trace.aad, pkg: res.package };
