@@ -29,11 +29,10 @@
     </div>
     <ul class="nav">
       <li><button data-view="dashboard" class="active"><span>01</span>Dashboard</button></li>
-      <li><button data-view="observatory"><span>02</span>Observatory</button></li>
-      <li><button data-view="encrypt"><span>03</span>Encrypt</button></li>
-      <li><button data-view="decrypt"><span>04</span>Decrypt</button></li>
-      <li><button data-view="analysis"><span>05</span>Analysis</button></li>
-      <li><button data-view="missions"><span>06</span>Missions</button></li>
+      <li><button data-view="encrypt"><span>02</span>Observe &amp; Encrypt</button></li>
+      <li><button data-view="decrypt"><span>03</span>Decrypt</button></li>
+      <li><button data-view="analysis"><span>04</span>Analysis</button></li>
+      <li><button data-view="missions"><span>05</span>Missions</button></li>
     </ul>
     <div class="rail-foot">
       <div class="kv"><span>NETWORK</span><b class="ok">NONE REQUIRED</b></div>
@@ -102,32 +101,57 @@
       </details>
     </section>
 
-    <!-- 02 OBSERVATORY -->
-    <section class="view" id="view-observatory">
-      <div class="grid obs">
+    <!-- 02 OBSERVE & ENCRYPT: one form drives the live sky and the encryption -->
+    <section class="view" id="view-encrypt">
+      <div class="grid compose">
         <article class="panel">
-          <div class="panel-h"><h2>Observation</h2></div>
-          <div id="form-obs"></div>
+          <div class="panel-h"><h2>1 · Sky</h2></div>
+          <div id="form-enc"></div>
+          <div class="panel-h sub"><h2>2 · Message</h2><button class="link" id="btn-template">Template</button></div>
+          <textarea id="enc-plain" rows="6" spellcheck="false" aria-label="Plaintext"></textarea>
+          <div class="panel-h sub"><h2>3 · Passphrase</h2></div>
+          <div class="secret"><input type="password" id="enc-secret" autocomplete="off" aria-label="Shared secret"><button class="btn small" data-reveal="enc-secret">show</button></div>
+          <p class="muted small">The package never contains the sky. Share the sky with the passphrase, through a separate channel.</p>
+          <div class="row gap"><button class="btn primary" id="btn-encrypt">Encrypt</button></div>
+          <div class="err" id="enc-err" hidden></div>
         </article>
-        <article class="panel skypanel">
-          <div class="panel-h"><h2>Sky · zenith centred</h2><span class="muted small mono" id="sky-tag">—</span></div>
-          <div class="skywrap">
-            <canvas id="sky" aria-label="Sky map showing star positions for the selected observation"></canvas>
-            <svg class="sweep" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49.3"/></svg>
-          </div>
-          <div class="scrub">
-            <button class="btn small" id="btn-play" aria-label="Animate time">▶</button>
-            <input type="range" id="scrub" min="0" max="1439" step="1" aria-label="Time of day">
-            <span class="mono" id="scrub-label">--:--</span>
-          </div>
-          <div class="readout" id="star-info">Hover a star for details · click to pin</div>
-          <div class="readout fpline"><span>FINGERPRINT</span><code id="obs-fp">—</code></div>
-          <div class="row gap">
-            <button class="btn small" id="btn-snap">Snapshot</button>
-            <button class="btn small" id="btn-snap-clear" hidden>Clear</button>
-            <span class="small muted" id="snap-diff">Snapshot, then change time or place to compare.</span>
-          </div>
-        </article>
+        <div class="stack">
+          <article class="panel skypanel">
+            <div class="panel-h"><h2>Live sky · zenith centred</h2><span class="muted small mono" id="sky-tag">—</span></div>
+            <div class="skywrap">
+              <canvas id="sky" aria-label="Sky map showing star positions for the selected observation"></canvas>
+              <svg class="sweep" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49.3"/></svg>
+            </div>
+            <div class="scrub">
+              <button class="btn small" id="btn-play" aria-label="Animate time">▶</button>
+              <input type="range" id="scrub" min="0" max="1439" step="1" aria-label="Time of day">
+              <span class="mono" id="scrub-label">--:--</span>
+            </div>
+            <div class="readout" id="star-info">Hover a star for details · click to pin</div>
+            <div class="readout fpline"><span>FINGERPRINT</span><code id="obs-fp">—</code></div>
+            <div class="row gap">
+              <button class="btn small" id="btn-snap">Snapshot</button>
+              <button class="btn small" id="btn-snap-clear" hidden>Clear</button>
+              <span class="small muted" id="snap-diff">Snapshot, then change time or place to compare.</span>
+            </div>
+          </article>
+          <article class="panel" id="photo-panel">
+            <div class="panel-h"><h2>Real sky · photographs</h2><label class="check inline"><input type="checkbox" id="photo-lines" checked> Figure lines</label></div>
+            <p class="muted small">Survey photographs of the same stars, turned the way they would look at this moment and place (zenith up). Star patterns barely change over centuries, so one photograph is valid for any date; only tilt and altitude change.</p>
+            <div class="photos" id="photos"></div>
+            <p class="credit">Photographs: Digitized Sky Survey (DSS2 colour), STScI/NASA; colour by CDS. CC BY-NC-SA 4.0.</p>
+          </article>
+          <article class="panel" id="enc-result">
+            <div class="panel-h"><h2>Package</h2>
+              <div class="seg" role="tablist"><button class="on" data-fmt="armor">ARMOR</button><button data-fmt="json">JSON</button></div>
+            </div>
+            <pre class="out" id="enc-out">Nothing sealed yet.</pre>
+            <div class="row gap">
+              <button class="btn small" id="btn-copy" disabled>Copy</button>
+              <button class="btn small" id="btn-download" disabled>Export .astra</button>
+            </div>
+          </article>
+        </div>
       </div>
       <details class="fold" id="strip-fold">
         <summary>Temporal reconstruction · the same sky at six moments</summary>
@@ -135,36 +159,7 @@
       </details>
     </section>
 
-    <!-- 03 ENCRYPT -->
-    <section class="view" id="view-encrypt">
-      <div class="grid term">
-        <article class="panel">
-          <div class="panel-h"><h2>Message</h2><button class="link" id="btn-template">Template</button></div>
-          <textarea id="enc-plain" rows="6" spellcheck="false" aria-label="Plaintext"></textarea>
-          <div class="panel-h sub"><h2>Sky</h2></div>
-          <div id="form-enc"></div>
-          <div class="panel-h sub"><h2>Passphrase</h2></div>
-          <div class="secret"><input type="password" id="enc-secret" autocomplete="off" aria-label="Shared secret"><button class="btn small" data-reveal="enc-secret">show</button></div>
-          <label class="check"><input type="checkbox" id="enc-meta" checked> Include sky details in package <span class="muted">(untick = sealed)</span></label>
-          <div class="row gap"><button class="btn primary" id="btn-encrypt">Encrypt</button></div>
-          <div class="err" id="enc-err" hidden></div>
-        </article>
-        <article class="panel">
-          <div class="panel-h"><h2>Pipeline</h2><button class="link" data-goto="analysis">Details →</button></div>
-          <ol class="pipeline" id="enc-pipe"></ol>
-          <div class="panel-h sub"><h2>Package</h2>
-            <div class="seg" role="tablist"><button class="on" data-fmt="armor">ARMOR</button><button data-fmt="json">JSON</button></div>
-          </div>
-          <pre class="out" id="enc-out">Nothing sealed yet.</pre>
-          <div class="row gap">
-            <button class="btn small" id="btn-copy" disabled>Copy</button>
-            <button class="btn small" id="btn-download" disabled>Export .astra</button>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- 04 DECRYPT -->
+    <!-- 03 DECRYPT -->
     <section class="view" id="view-decrypt">
       <div class="grid term">
         <article class="panel">
@@ -173,7 +168,7 @@
           </div>
           <textarea id="dec-pkg" rows="6" spellcheck="false" placeholder="Paste an ASTRA armored block or JSON package…" aria-label="Encrypted package"></textarea>
           <div id="dec-summary" class="pkg-summary"></div>
-          <div class="panel-h sub"><h2>Sky</h2><button class="link" id="btn-prefill" hidden>Use sky from package</button></div>
+          <div class="panel-h sub"><h2>Sky</h2><span class="muted small">agreed with the passphrase</span></div>
           <div id="form-dec"></div>
           <div class="panel-h sub"><h2>Passphrase</h2></div>
           <div class="secret"><input type="password" id="dec-secret" autocomplete="off" aria-label="Shared secret"><button class="btn small" data-reveal="dec-secret">show</button></div>
@@ -192,19 +187,19 @@
       </div>
     </section>
 
-    <!-- 05 ANALYSIS -->
+    <!-- 04 ANALYSIS -->
     <section class="view" id="view-analysis">
       <div id="analysis"></div>
     </section>
 
-    <!-- 06 MISSIONS -->
+    <!-- 05 MISSIONS -->
     <section class="view" id="view-missions">
       <p class="lede wide-lede">Fictional operations set on real historical dates and places. Each sky is recomputed for that moment from J2000 star positions. The packages were made in Node.js and open in your browser, which checks that both compute identical fingerprints.</p>
       <div class="missions" id="missions"></div>
     </section>
   </main>
 </div>
-<button class="dock" id="btn-transfer" hidden title="Move package, sky and passphrase to the Decryption Terminal">Transfer to Decrypt <span aria-hidden="true">→</span></button>
+<button class="dock" id="btn-transfer" hidden>Transfer to Decrypt →</button>
 <div class="tooltip" id="tooltip" hidden></div>
 
 <script src="js/catalog.js"></script>
@@ -212,6 +207,7 @@
 <script src="js/fingerprint.js"></script>
 <script src="js/crypto.js"></script>
 <script src="js/missions.js"></script>
+<script src="js/photos.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

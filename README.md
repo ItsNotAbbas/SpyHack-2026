@@ -26,11 +26,10 @@ The **Intelligence Dashboard** opens with the demonstration ready. Press **▶ R
 | Section | What it does |
 |---|---|
 | 01 Intelligence Dashboard | Live Agent A → Agent B demo (Operation Astrolabe), then a 7-trial **failure matrix**, a status strip (sky, fingerprint, operations, self-test), and a folded activity log and system status |
-| 02 Astronomical Observatory | Zenith-centred alt-az sky plot of 11 constellations and 80 stars, hover/click star intelligence, date/time/zone/site controls, time scrubber with animation, **snapshot comparison** (ghost overlay, star-bin and fingerprint-bit diff), and a **temporal reconstruction** strip (T₀, +2 h, +1 day, +3 months, +1 year, ±1000 years) |
-| 03 Encryption Terminal | Plaintext with a dispatch template, constellation and sky config, shared secret, OPEN/SEALED toggle, animated 6-step pipeline, armored or JSON output, copy, `.astra` export, and a side **Transfer to Decrypt** tab that moves the package, sky and passphrase across in one press |
-| 04 Decryption Terminal | Starts empty. Paste or import a package with a live summary, "use sky from package" (OPEN only), independent sky reconstruction, a "tamper 1 bit" button, and plaintext recovery or authentication failure |
-| 05 Cryptographic Analysis | Key-derivation tree, canonical observation (JD, GMST, LST), star table (J2000 → of date → alt/az), every canonical feature line and digest, composite record, KDF parameters, AAD, security notes |
-| 06 Historical Missions | Five fictional scenarios (Berlin 1983, Lisbon 1943, Havana 1962, Canberra 1969, Reykjavík 1986). Two are SEALED, so you must type the sky in from the briefing |
+| 02 Observe & Encrypt | One form drives everything. Pick constellations, date/time/zone and site, and the zenith-centred sky plot (11 constellations, 80 stars) and fingerprint update live. Also: hover/click star readout, time scrubber with animation, **snapshot comparison** (ghost overlay, star-bin and fingerprint-bit diff), and a folded **temporal reconstruction** strip (T₀, +2 h, +1 day, +3 months, +1 year, ±1000 years). Beside it, **real sky photographs** of each selected constellation, turned to how it looks at that moment and place (zenith up), with optional figure lines, and greyed when below the horizon. Then message (with template), passphrase, Encrypt, armored or JSON output (no sky inside), copy, `.astra` export, and a side **Transfer to Decrypt** tab that moves the package, sky and passphrase across in one press |
+| 03 Decryption Terminal | Starts empty. Paste or import a package, or press the side **Import from Encrypt** tab. Enter the agreed sky (independent reconstruction), a "tamper 1 bit" button, and plaintext recovery or authentication failure |
+| 04 Cryptographic Analysis | Key-derivation tree, canonical observation (JD, GMST, LST), star table (J2000 → of date → alt/az), every canonical feature line and digest, composite record, KDF parameters, AAD, security notes |
+| 05 Historical Missions | Five fictional scenarios (Berlin 1983, Lisbon 1943, Havana 1962, Canberra 1969, Reykjavík 1986). Each card is the briefing (sky, site, time, passphrase). **▶ Run mission** loads the package, sky and passphrase into the Decryption Terminal and decrypts in one press. Change any field there and decrypt again to see it fail |
 
 ```
 index.html            app shell (CSP: connect-src 'none'; the page cannot make network requests)
@@ -40,9 +39,12 @@ js/astro.js           Julian Day, GMST, IAU-1976 precession, alt/az, refraction 
 js/fingerprint.js     ASTRA-FP/1 fingerprint
 js/crypto.js          PBKDF2 → HKDF → AES-256-GCM, package format, validation
 js/missions.js        GENERATED fictional scenarios with pre-built packages (golden vectors)
+js/photos.js          GENERATED framing for the bundled photographs
+img/sky/*.jpg         real DSS2 survey photographs, one per constellation (~20 KB each)
 js/app.js             user interface
 tools/build-missions.js   regenerates js/missions.js
-tests/                astronomy, pipeline and golden-vector tests (node:test)
+tools/fetch-photos.js     re-downloads img/sky/ and writes js/photos.js (the only script that uses the network)
+tests/                astronomy, pipeline, golden-vector and photo-bundle tests (node:test)
 ```
 
 ## The astronomical fingerprint (ASTRA-FP/1)
@@ -88,7 +90,7 @@ C  = AES-256-GCM(K, nonce = 96 random bits, AAD = canonical header)    128-bit t
 
 - All primitives come from **WebCrypto**, with nothing homemade. Node.js uses the same API, so tests run the production code.
 - A fresh 16-byte salt and 12-byte nonce are drawn from `crypto.getRandomValues` for every message.
-- The **header is AAD**: version, algorithm suite, KDF iterations, salt, nonce, and the optional metadata. Forging or editing any field fails authentication, exactly like editing the ciphertext.
+- The **header is AAD**: version, algorithm suite, KDF iterations, salt and nonce. Forging or editing any field fails authentication, exactly like editing the ciphertext.
 - The fingerprint is never used as a key by itself. It is one of two inputs to HKDF.
 - Every failure (wrong time, place, constellation, refraction setting, secret, ciphertext or header) produces the same GCM tag rejection. No partial plaintext is ever released, and ASTRA cannot report which input was wrong.
 - Input validation at the trust boundary: unknown fields are rejected, and so are bad base64, wrong salt or nonce lengths, unsupported suites, and KDF iterations outside 100 k–5 M (a forged package cannot request a billion iterations).
@@ -99,16 +101,14 @@ C  = AES-256-GCM(K, nonce = 96 random bits, AAD = canonical header)    128-bit t
 { "astra": 1,
   "alg": { "kdf": "PBKDF2-HMAC-SHA256", "iter": 600000, "hkdf": "HKDF-SHA256", "aead": "AES-256-GCM", "fp": "ASTRA-FP/1" },
   "salt": "…", "nonce": "…",
-  "constellations": ["CAS","ORI","UMA"],
-  "observation": { "utc": "1983-11-08T23:00:00Z", "lat": 52.4977, "lon": 13.2414, "refraction": true },
   "ct": "…" }
 ```
 
-In **SEALED** mode `constellations` and `observation` are `null`, so the recipient must already know the sky.
+The package **never** names the sky. Constellations, date, time, place and the refraction setting travel out of band together with the passphrase. A package carrying `observation` or `constellations` fields is rejected as malformed.
 
 ## Demonstration scenario: Operation Astrolabe
 
-CARDINAL (Agent A) and HALCYON (Agent B) agreed on the passphrase `KESTREL WALTZ UNDER CASSIOPEIA` and on Orion, Ursa Major and Cassiopeia seen from Teufelsberg, West Berlin (52.4977 N, 13.2414 E) at 23:00:00 UTC on 8 November 1983. Agent A seals a SEALED dispatch. Agent B reconstructs the sky, regenerates an identical fingerprint and decrypts. The failure matrix then runs one trial per change:
+CARDINAL (Agent A) and HALCYON (Agent B) agreed on the passphrase `KESTREL WALTZ UNDER CASSIOPEIA` and on Orion, Ursa Major and Cassiopeia seen from Teufelsberg, West Berlin (52.4977 N, 13.2414 E) at 23:00:00 UTC on 8 November 1983. Agent A seals a dispatch. Agent B reconstructs the sky, regenerates an identical fingerprint and decrypts. The failure matrix then runs one trial per change:
 
 | Trial | Change | Fingerprint | Result |
 |---|---|---|---|
@@ -118,7 +118,7 @@ CARDINAL (Agent A) and HALCYON (Agent B) agreed on the passphrase `KESTREL WALTZ
 | Location | → Glienicke Bridge (≈11 km) | differs | ✕ auth fail |
 | Secret | wrong passphrase | identical | ✕ auth fail |
 | Ciphertext | 1 bit flipped | identical | ✕ auth fail |
-| Header | forged metadata injected | identical | ✕ auth fail |
+| Header | KDF iteration count edited | identical | ✕ auth fail |
 
 `tests/pipeline.test.js` asserts the same matrix plus date, refraction and KDF-parameter changes.
 
@@ -132,7 +132,7 @@ CARDINAL (Agent A) and HALCYON (Agent B) agreed on the passphrase `KESTREL WALTZ
 
 **Why a shared secret is still required.** Astronomy is public and deterministic. Anyone who guesses the parameters recomputes F. Even uniformly random parameters give fewer than about 2⁶⁰ combinations, and human choices give far fewer. The passphrase, stretched by PBKDF2, supplies the confidentiality; the sky never supplies it on its own.
 
-**Relevance to offline intelligence communication.** Everything runs offline from local files: the catalogue, the ephemeris maths and the crypto. Parameters can be agreed face to face years in advance and recovered from memory or a printed almanac. Packages are plain ASCII and survive paper, QR, radio or sneakernet, and SEALED packages reveal nothing about the sky they need.
+**Relevance to offline intelligence communication.** Everything runs offline from local files: the catalogue, the ephemeris maths and the crypto. Parameters can be agreed face to face years in advance and recovered from memory or a printed almanac. Packages are plain ASCII and survive paper, QR, radio or sneakernet, and packages reveal nothing about the sky they need.
 
 ## Security, honestly
 
@@ -140,3 +140,9 @@ CARDINAL (Agent A) and HALCYON (Agent B) agreed on the passphrase `KESTREL WALTZ
 - The fingerprint adds structure and context, not secrecy. Strength equals the passphrase's strength, slowed by 600 k PBKDF2 iterations. Argon2 or scrypt would be stronger, but WebCrypto does not offer them natively.
 - Astronomical model: mean places of date. Nutation (≤17″), aberration (≤20″), proper motion and ΔT/ΔUT1 are omitted. The positions are accurate to about 1′ against the real sky, which does not matter for key agreement because both parties run identical code. Dates before 1582 use the proleptic Gregorian calendar, and precession accuracy degrades over millennia, though results stay deterministic.
 - Changing `astro.js`, `fingerprint.js` or the catalogue changes fingerprints and breaks old packages. The golden-vector tests exist to catch that. Run `npm run build:missions` only for an intentional new version.
+
+## Photograph credits
+
+The sky photographs in `img/sky/` are cut-outs of the **Digitized Sky Survey** (DSS2 colour), made with the CDS hips2fits service (`CDS/P/DSS2/color`). The plates are from the Second Palomar Sky Survey and the UK Schmidt surveys, 1976–2004. Digitized Sky Survey: STScI/NASA; colour and HEALPix tiling by CDS, Strasbourg. The images are used under **CC BY-NC-SA 4.0** (non-commercial, attribution, share-alike) per the [DSS terms](https://archive.stsci.edu/dss/copyright.html). Copyright in the plates stays with Caltech, the UK STFC and the Anglo-Australian Observatory Board.
+
+Star patterns change by far less than a pixel of these images over centuries, so one photograph serves every date. The app only rotates it so that the local zenith is up for the chosen time and place.

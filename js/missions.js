@@ -5,7 +5,6 @@
     "id": "ASTROLABE",
     "codename": "OPERATION ASTROLABE",
     "demo": true,
-    "sealed": false,
     "era": "Berlin · November 1983",
     "from": "CARDINAL (Agent A)",
     "to": "HALCYON (Agent B)",
@@ -34,31 +33,19 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "qvhUQ4A1AsR7EKBgSCBJyA==",
-      "nonce": "rfmHMG1784a4FxRA",
-      "constellations": [
-        "CAS",
-        "ORI",
-        "UMA"
-      ],
-      "observation": {
-        "utc": "1983-11-08T23:00:00Z",
-        "lat": 52.4977,
-        "lon": 13.2414,
-        "refraction": true
-      },
-      "ct": "ATK+5mv7TN3wQB8felQb20qH0N3q1gGqKHcy6XgGK4c6D7bqBn4owZUGZQwFK0s4M0Y0GnsL1SUibfCPQZsxo4HGwWZG/LHCTnN/PYzPyx/L1wlIgAgnFd+av5SaJ3vXaOufgZmeH1HkJlsIvFWL36nI4+01O4i6sPkZps8kSPBa4IucR2oy0VTfpLCiRMHWr8ijxIV6RqwurGZXHbutH4xTR97E8gARKBc7QHLOZsshVty8tSv+Oipn5VcYV+WH+oFFC+PTR7jLt6OvTsCE/rJCO2QstJ6mAXq3ErtRtNcbq9U/LFHn/WY/nsIgYNZEhdLKuobnE6QlH3t0pQ6JVFCsBanUl8G95qwY0azXlFmdNG8gx5/Q1K5McZcR7GFdWkVEalmgdVdre6P5O81kC/RNeCgbuOsnvUANhjLHqzitabv14spmbKcvkd+UFSsLaDUZE2lpvfCib1cXEljYRhgNxl4="
+      "salt": "7SyHg+z+xvtSKh9IIb+CWg==",
+      "nonce": "1Hhl601fMAg8MK4I",
+      "ct": "wYx7Q7lcjHHb6CETXkiqg5Z6z2RWMA0V7ad/SugXk/dKWmQjxY8/Rn8qsWPfEZ1lsWO908dHjzwPvoPxP5VskjAk65cbCyG+wfTMZKtg8KDVimnmkVHmVizqvQWowxwQKHJkTav86Cwyi2LK3mHksDvnB9PDlk9eVTbefgTV8pbH7PFxvLMoXjOtg+ylxojtlVkIEYDJfEMhH2rW0dHMVWmK36grhdzT9Dl+b33duirtQ8nsoVx+k+ukjgu0CMOgBG3HRV7qB0TWn4mbUXjVYUlVUkMqv0IuAdZOKOqZkZHabRfkXab9X41szFnXzTUIUcq+bmbJUn/S2nhfmnamE3Zw7chWNTYHGv2Mlliu8X9B1zzjuiBwA4qLqwRcWgA/lG4a7X5AXN85bmju7cIFQPUnq+DCf4Quq4zBHwqRrc9/+PQRDdAMz1Elkf5kMKtSxVmlMNKu5NvQl5nkBHQelkBs4T8="
     }
   },
   {
     "id": "NIGHTFERRY",
     "codename": "OPERATION NIGHT FERRY",
-    "sealed": true,
     "era": "Lisbon · January 1943",
     "from": "GANNET",
     "to": "HERON",
     "site": "Alfama, Lisbon",
-    "briefing": "SEALED PACKAGE — no sky metadata travels with it. HERON memorised the parameters before leaving London: Orion and Canis Major over the Alfama rooftops (38.7139 N, 9.1334 W) at 21:30 UTC on 15 January 1943, refraction ON. Passphrase: \"the tide turns at Belem\". Enter them by hand in the Decryption Terminal.",
+    "briefing": "HERON memorised the parameters before leaving London: Orion and Canis Major over the Alfama rooftops (38.7139 N, 9.1334 W) at 21:30 UTC on 15 January 1943, refraction ON. Passphrase: \"the tide turns at Belem\". Enter them by hand in the Decryption Terminal.",
     "passphrase": "the tide turns at Belem",
     "observation": {
       "utc": "1943-01-15T21:30:00Z",
@@ -81,17 +68,14 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "e2aqHFHy3AQ/fyXR+gpc3g==",
-      "nonce": "ED54o5ggfynlkC7H",
-      "constellations": null,
-      "observation": null,
-      "ct": "kHkIqXbMVY633A7ptKO7PokuVj7klJEJ8QwhijsOWVzdu0w4kACEwsodYBJmWPiPHilT+dXKalhY+i2+gBfeWRDFiJZsaL/TSYFBf+e5jwI+uLfrlFtLUjcPkqZWTMiqOF1aDTkRMBjelqZ38i18x9FWm6YFZ0RFbGAs1R6DFSo4EANtbYBvagogawdTGrTpixxQUMpQX9RbZkCNJA/g/S3BzK9CpIFKPlZUE3AbTYO7w6jmJKew8zS2vjlXIOeu96uAbl8E3Poh5OTeeglyzZR9tnJEU9HfHDXzJLJiQFd8P5pbOOWJ"
+      "salt": "tCVJCcWwbep7UwlpxjNNvQ==",
+      "nonce": "IuF6SyrDMfXoz2ii",
+      "ct": "DA/2AXHQyP8rUBrolI/PvXznmd5tCgaFNgWwWv7hS9/Bv6Xt2dfyDBUEaM6saZrNI4G+1F2OZ2bmS032G5obfa4zZr6+/gB+7qv7VAGLSV0so3TX9XGwo+gJvydSGlAFg6b4wBt/qMyIa46fgsDhqvqU2bULVt80lLK9IoHWU/RxkAR+e6y5Xlj1cV+X6ENxRCczi+YTfq5aCgrjoKuHVhjKtQ6WFuBI+4wize73moGXLqXDQG55+9cGUFWyVmPj+mio3d4hEsWgQXSKv20YRZF8ky6LAawyE2UCoqBqdMmUwU+uIuhG"
     }
   },
   {
     "id": "SWANSONG",
     "codename": "OPERATION SWAN SONG",
-    "sealed": false,
     "era": "Havana · October 1962",
     "from": "MARLIN",
     "to": "OSPREY",
@@ -120,26 +104,14 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "sv6j0qGtyrb9iIz2mNV06w==",
-      "nonce": "qNRqL+Tqug/SbXtK",
-      "constellations": [
-        "AND",
-        "CYG",
-        "LYR"
-      ],
-      "observation": {
-        "utc": "1962-10-27T01:00:00Z",
-        "lat": 23.1365,
-        "lon": -82.3594,
-        "refraction": true
-      },
-      "ct": "caHN1A9aaT0QmL9tNCr8pjtWleeBj91C5sQwbiVMtxO/SH4UEo+R6WAFfQzsOjcuBkDPCXmcyke68H4rKv9n3kJb5NCOj91iXO8g8G8jj6IgubN60wt/N/q/TlMlKFOSEa17vZqE4rUdWfLRYvh6zE2itA+ZPGE9+DBQjIE454z5RQHFTrEyGuoNEhyVS2ctObEFAh/bwzVtJy4xRf6Z9YyyZOTMR2cHd9K23REHh+G/DCowUw=="
+      "salt": "aH3SVBCj5qfoLNE7idCQtA==",
+      "nonce": "93YwOGkGvyuE0ksV",
+      "ct": "3cxIcpdJMiHRal9MKkG5rdvzkPdKbXfy9R7if85CK2q8iJ1HDyVKcIyZTvI48Rr89D9vy7J63fPnHjewgWCmFmqgaO3X6FE3HYiIiXpW2JWsOeFdwDvrNr1uQlRU4Nf0HD56HbKHwsHML1paqbVJAKv6CMz8C5NBYWuzAGqhkbnVI6jaz7SksKO55fnRLZoXPEeuaELSaaUTdUVsRkmscNd/oLggWYRPHu5VPfNtq5jbspoQGg=="
     }
   },
   {
     "id": "SOUTHERNCROSS",
     "codename": "OPERATION SOUTHERN CROSSING",
-    "sealed": false,
     "era": "Canberra · July 1969",
     "from": "WOMBAT",
     "to": "LYREBIRD",
@@ -167,30 +139,19 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "k5clNXZASLeLUYtJMVAisg==",
-      "nonce": "pKZQ7GuY5KGWcq3R",
-      "constellations": [
-        "CRU",
-        "SCO"
-      ],
-      "observation": {
-        "utc": "1969-07-20T12:00:00Z",
-        "lat": -35.5833,
-        "lon": 148.9772,
-        "refraction": true
-      },
-      "ct": "n343aigaukqiaXBDGAFpOwffVxkvEDfN3O4agpGFE34AXgrHQJiHH7r8c1Y8QXrn8NsAgZXdkd+fCJUFVOV7DsOS9rquLNTcYbCe7wBSJdDz5gY/1jADheoN543MbK1p6iIeew3OP9ZokFRHBmlfMDcdYEM67hkWCVSHVsw4h7GrEnP6aoy61gIJrJFYmnLWRFcFjHEQvZI+JABsp1wxCMMGoB2rTRAIJl5TORRxjTW2"
+      "salt": "VY0vLMQn8dQdS5gqeUA5eA==",
+      "nonce": "4M8uHwZx0jTThCVF",
+      "ct": "jA4m1FgUP+aHMz0TVLg6tV5X91Xcqo8OyDHxjcQ9mDvfMKJbHaYbgi8Q60VqZle3BOY2QMtyvHLvSifJjeQoT6SV8ZLJ/hEG6o8oGfg+1ZLtbxSq2ymp4cNxyik0cmKbv530ngN0m/NsIpljNERT9og3FQ/UX5eFhrnBQv8wGzCE82PuBa/r64GjZVrR+tobIzWhLO7EVmgw5xeEDLxYKaRlnOnHqkTh0T12gl3iTEHf"
     }
   },
   {
     "id": "NORTHERNLANTERN",
     "codename": "OPERATION NORTHERN LANTERN",
-    "sealed": true,
     "era": "Reykjavík · October 1986",
     "from": "PUFFIN",
     "to": "ARCTIC TERN",
     "site": "Höfði House, Reykjavík",
-    "briefing": "SEALED PACKAGE. Circumpolar key — the Great Bear, the Little Bear and Cassiopeia never set from 64° N, so the sky is available all night. Parameters (agreed in person): 64.1466 N, 21.9426 W, 22:00:00 UTC on 11 October 1986, refraction OFF. Passphrase: \"the bears circle the summit\".",
+    "briefing": "Circumpolar key — the Great Bear, the Little Bear and Cassiopeia never set from 64° N, so the sky is available all night. Parameters (agreed in person): 64.1466 N, 21.9426 W, 22:00:00 UTC on 11 October 1986, refraction OFF. Passphrase: \"the bears circle the summit\".",
     "passphrase": "the bears circle the summit",
     "observation": {
       "utc": "1986-10-11T22:00:00Z",
@@ -214,11 +175,9 @@
         "aead": "AES-256-GCM",
         "fp": "ASTRA-FP/1"
       },
-      "salt": "Zs8gUbVIzshcMiNrb/GeEg==",
-      "nonce": "yjxWGDfa8tH/D46Q",
-      "constellations": null,
-      "observation": null,
-      "ct": "5Dm5aODBodnle+jcFdPQsNOtKE7umgpn+lxjTL0QTxWdTGoDxLV4IhFLfGwnc9b1fxGQd8pdjLof+40Pr2RnSbn7KLFxSaHdekVtt5aIGlOmOPTKsMlRFKRU+aC2+t932doji+zCNNHoxMPn/P/ZfM6LsuUoRqPlDjo4JJfDAvG1Yz5AqnLeFlfi4/ImNnPZkAMWF5IZAs2VBVptGQxnJQ=="
+      "salt": "C4Gjo7V3b6Irtr9r2uvBHQ==",
+      "nonce": "NTx7uVNJPyFiZkSo",
+      "ct": "n9BMBjtop4GuTrpvDVocKgw1M2aBjjrbrzu5ki40UrCupTgRgb4IyjKlzzHDRVMh6saDGWwV6IIGgY8A5d0BdfZBnwYCXRJBMX1IEhDT4UN/5EPgrMxGm3PBCZdQC1i8VfwH4SwmNYjucGq7xSt3A5+Q32+BD4Yc4uTjHCvzI5G4JXEX3wFo73rYcR+WObz7t6u3oWvrR2jJYe5BWEYXvw=="
     }
   }
 ];
