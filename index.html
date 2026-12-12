@@ -152,6 +152,11 @@
               <button class="btn small" id="btn-copy" disabled>Copy</button>
               <button class="btn small" id="btn-download" disabled>Export .astra</button>
               <button class="btn small" id="btn-transmit" disabled title="Read the groups aloud like a shortwave numbers station">▶ Transmit</button>
+              <button class="btn small primary" id="btn-air" disabled title="Play the package as tones; a second machine running ASTRA hears it through its microphone">📡 Send by sound</button>
+            </div>
+            <div class="air" id="air-tx" hidden>
+              <canvas class="waterfall" aria-label="Spectrogram of the outgoing signal"></canvas>
+              <div class="air-status" role="status" aria-live="polite"></div>
             </div>
           </article>
         </div>
@@ -167,7 +172,12 @@
       <div class="grid term">
         <article class="panel">
           <div class="panel-h"><h2>Package</h2>
-            <label class="link file">Import file<input type="file" id="dec-file" accept=".astra,.json,.txt"></label>
+            <div class="row gap"><button class="link" id="btn-listen" type="button">📡 Listen</button><label class="link file">Import file<input type="file" id="dec-file" accept=".astra,.json,.txt"></label></div>
+          </div>
+          <div class="air" id="air-rx" hidden>
+            <canvas class="waterfall" aria-label="Spectrogram of what the microphone hears"></canvas>
+            <div class="air-bar"><i></i></div>
+            <div class="air-status" role="status" aria-live="polite"></div>
           </div>
           <textarea id="dec-pkg" rows="6" spellcheck="false" placeholder="Paste an armored block, JSON, or the five-figure groups you copied down…" aria-label="Encrypted package"></textarea>
           <div id="dec-summary" class="pkg-summary"></div>
@@ -240,6 +250,7 @@
 <script src="js/astro.js"></script>
 <script src="js/fingerprint.js"></script>
 <script src="js/crypto.js"></script>
+<script src="js/modem.js"></script>
 <script src="js/missions.js"></script>
 <script src="js/vectors.js"></script>
 <script src="js/photos.js"></script>

@@ -327,5 +327,12 @@ pre.canonical .hl { color: var(--amber2); }
   .fgrid3 { grid-template-columns: 1fr 1fr; } .fgrid3:not(.loc) > div:nth-child(3) { grid-column: 1 / -1; }
   .fgrid3.loc { grid-template-columns: 1fr 1fr; } .fgrid3.loc > div:first-child { grid-column: 1 / -1; }
   .statbar { grid-template-columns: 1fr 1fr; } .stat b { white-space: normal; overflow-wrap: anywhere; }
-  .dock { top: auto; bottom: 12px; transform: none; writing-mode: horizontal-tb; padding: 10px 14px; }
+  .dock { top: auto; bottom: 12px; transform: none; writing-mode: horizontal-tb; padding: 10px 14px; } main { padding-bottom: 72px; }
 }
+
+/* over-the-air modem */
+.air { margin-top: 12px; border: 1px solid var(--line2); border-radius: 3px; background: #05070b; overflow: hidden; }
+.waterfall { display: block; width: 100%; height: 96px; }
+.air-bar { height: 3px; background: var(--line); } .air-bar i { display: block; height: 100%; width: 0; background: var(--amber); transition: width .2s; }
+.air-status { font: 11px var(--mono); letter-spacing: .06em; padding: 8px 10px; color: var(--ink2); }
+.air-status.amber { color: var(--amber); } .air-status.ok { color: var(--green); } .air-status.bad { color: var(--red); }
