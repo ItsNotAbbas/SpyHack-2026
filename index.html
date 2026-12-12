@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ASTRA — Astronomical Temporal Reconstruction &amp; Authentication</title>
 <link rel="stylesheet" href="css/astra.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%23e8a33d' stroke-width='2'/%3E%3Cpath d='M16 4v24M4 16h24' stroke='%23e8a33d' stroke-width='1'/%3E%3Ccircle cx='21' cy='11' r='2.5' fill='%23e8a33d'/%3E%3C/svg%3E">
@@ -60,11 +60,12 @@
         <div class="stat"><span>Sky</span><b id="st-sky">—</b></div>
         <div class="stat"><span>Fingerprint</span><b id="st-fp">—</b></div>
         <div class="stat"><span>Operations</span><b id="st-ops">0</b></div>
-        <div class="stat"><span>Self-test</span><b id="st-self">running…</b></div>
+        <div class="stat"><span>Offline check</span><b id="st-self">running…</b></div>
       </div>
       <div class="grid dash">
         <article class="panel hero">
           <div class="panel-h"><h2>Demonstration · <span class="amber">Operation Astrolabe</span></h2></div>
+          <p class="pitch">Two agents, no network: the night sky becomes the key.</p>
           <p class="lede">Agent A seals a dispatch keyed to a passphrase and the sky over Berlin, 23:00 UTC, 8 Nov 1983. Agent B rebuilds that sky offline and opens it.</p>
           <div class="agents">
             <div class="agent" id="agent-a">
@@ -86,10 +87,10 @@
 
         <article class="panel matrix-panel">
           <div class="panel-h"><h2>Failure matrix</h2></div>
-          <table class="matrix">
+          <div class="scrollx"><table class="matrix">
             <thead><tr><th>Change</th><th>Fingerprint</th><th>Result</th></tr></thead>
             <tbody id="matrix-body"></tbody>
-          </table>
+          </table></div>
           <p class="muted small">Every failure is the same GCM tag rejection. No partial plaintext is ever released.</p>
         </article>
       </div>
@@ -128,7 +129,7 @@
               <input type="range" id="scrub" min="0" max="1439" step="1" aria-label="Time of day">
               <span class="mono" id="scrub-label">--:--</span>
             </div>
-            <div class="readout" id="star-info">Hover a star for details · click to pin</div>
+            <div class="readout" id="star-info">Hover or tap a star for details</div>
             <div class="readout fpline"><span>FINGERPRINT</span><code id="obs-fp">—</code></div>
             <div class="row gap">
               <button class="btn small" id="btn-snap">Snapshot</button>
@@ -184,7 +185,7 @@
           <div class="panel-h"><h2>Pipeline</h2><button class="link" data-goto="analysis">Details →</button></div>
           <ol class="pipeline" id="dec-pipe"></ol>
           <div class="panel-h sub"><h2>Result</h2></div>
-          <div id="dec-result" class="result idle"></div>
+          <div id="dec-result" class="result idle" role="status" aria-live="polite"></div>
         </article>
       </div>
     </section>
@@ -240,6 +241,7 @@
 <script src="js/fingerprint.js"></script>
 <script src="js/crypto.js"></script>
 <script src="js/missions.js"></script>
+<script src="js/vectors.js"></script>
 <script src="js/photos.js"></script>
 <script src="js/app.js"></script>
 </body>

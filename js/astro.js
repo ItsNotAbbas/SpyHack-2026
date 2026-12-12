@@ -85,7 +85,8 @@
     const dt = new Date(0); dt.setUTCFullYear(Y, Mo - 1, D); dt.setUTCHours(h, mi, s);
     if (Y < 1 || dt.getUTCFullYear() !== Y || dt.getUTCMonth() !== Mo - 1 || dt.getUTCDate() !== D || h > 23 || mi > 59 || s > 59)
       throw new Error(`Invalid calendar date/time: ${o.utc}`);
-    const lat = Number(o.lat), lon = Number(o.lon);
+    const num = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN); // '' and null are not 0
+    const lat = num(o.lat), lon = num(o.lon);
     if (!Number.isFinite(lat) || lat < -90 || lat > 90) throw new Error('Latitude must be between -90 and +90 degrees');
     if (!Number.isFinite(lon) || lon < -180 || lon > 180) throw new Error('Longitude must be between -180 and +180 degrees');
     const r4 = (x) => Math.round(x * 1e4) / 1e4; // canonical 4-decimal (~11 m) site
@@ -137,7 +138,7 @@
       if (picks.length === 2) break;
       if (picks.every((p) => separation(p[2], p[1], c[2], c[1]) > 15)) picks.push(c);
     }
-    return picks.map(([, lat0, lon0]) => {
+    const fixes = picks.map(([, lat0, lon0]) => {
       let lat = lat0, lon = lon0, e = err(lat, lon);
       for (let step = 0.5; step > 1e-5; step /= 2) {
         for (let moved = true; moved;) {
@@ -148,8 +149,15 @@
           }
         }
       }
-      return { lat, lon: ((lon + 540) % 360) - 180, rms: Math.sqrt(e / S.length) };
+      // Cut: angle between the star bearings at the fix. Near 0° the circles are almost tangent and
+      // a small altitude error slides the fix a long way along them.
+      const az = S.map((s) => altAz(g + lon - s.ra, s.dec, lat).az);
+      let cut = 0;
+      for (let i = 0; i < az.length; i++) for (let j = i + 1; j < az.length; j++) { const d = Math.abs(az[i] - az[j]) % 180; cut = Math.max(cut, Math.min(d, 180 - d)); }
+      return { lat, lon: ((lon + 540) % 360) - 180, rms: Math.sqrt(e / S.length), cut };
     }).sort((a, b) => a.rms - b.rms);
+    // Both seeds can slide into the same minimum when the circles barely cross: keep one.
+    return fixes.length === 2 && separation(fixes[0].lon, fixes[0].lat, fixes[1].lon, fixes[1].lat) < 1 ? fixes.slice(0, 1) : fixes;
   }
 
   const api = { julianDay, gmstDeg, precessor, altAz, refract, separation, bearing, normalizeObservation, observe, norm360, celestialFix };
