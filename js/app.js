@@ -101,7 +101,7 @@
   }
 
   /* ---------- navigation ---------- */
-  const TITLES = { dashboard: 'Intelligence Dashboard', encrypt: 'Observe & Encrypt', decrypt: 'Decryption Terminal', analysis: 'Cryptographic Analysis', missions: 'Historical Missions' };
+  const TITLES = { dashboard: 'Intelligence Dashboard', encrypt: 'Observe & Encrypt', decrypt: 'Decryption Terminal', navigate: 'Celestial Navigation', analysis: 'Cryptographic Analysis', missions: 'Historical Missions' };
   let currentView = 'dashboard';
   function go(view) {
     currentView = view;
@@ -114,6 +114,7 @@
     if (view === 'encrypt') { drawObservatory(); renderStrip(); }
     if (view === 'analysis') renderAnalysis();
     if (view === 'missions') renderMissions();
+    if (view === 'navigate') drawNavMap();
     updateDock();
     window.scrollTo({ top: 0 });
   }
@@ -406,9 +407,48 @@
     encPlain.focus();
   });
   function showOut() {
-    $('#enc-out').textContent = lastPkg ? (outFmt === 'armor' ? C.armor(lastPkg) : JSON.stringify(lastPkg, null, 2)) : 'No dispatch sealed yet.';
+    const fmt = { armor: C.armor, json: (p) => JSON.stringify(p, null, 2), numbers: C.toNumbers }[outFmt];
+    $('#enc-out').textContent = lastPkg ? fmt(lastPkg) : 'No dispatch sealed yet.';
   }
+
+  /* ---------- numbers station: read the groups aloud, offline (Web Audio + local speech voice) ---------- */
+  let station = null;
+  function transmit() {
+    if (station) { station.stop(); return; }
+    if (outFmt !== 'numbers') $('#view-encrypt .seg [data-fmt="numbers"]').click();
+    const groups = C.toNumbers(lastPkg).split(/\s+/), out = $('#enc-out'), btn = $('#btn-transmit');
+    const synth = window.speechSynthesis, ac = new (window.AudioContext || window.webkitAudioContext)();
+    const voices = synth ? synth.getVoices() : [];
+    const voice = voices.find((v) => v.localService && /^en/i.test(v.lang)) || voices.find((v) => v.localService);
+    let stopped = false;
+    const tone = (f, t0, d) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + t0;
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.02); g.gain.linearRampToValueAtTime(0, t + d);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.05);
+    };
+    const say = (text) => new Promise((done) => {
+      if (stopped) return done();
+      if (!synth) return setTimeout(done, 1200); // no speech engine: keep the visual pace
+      const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice;
+      const guard = setTimeout(done, 1500 + text.length * 150); // some engines never fire onend
+      u.rate = 0.78; u.pitch = 0.85; u.onend = u.onerror = () => { clearTimeout(guard); done(); }; synth.speak(u);
+    });
+    const mark = (k) => { out.innerHTML = groups.map((g, i) => `${i && i % 10 === 0 ? '\n' : i ? ' ' : ''}<span class="${i === k ? 'tx' : i < k ? 'sent' : ''}">${g}</span>`).join(''); };
+    station = { stop() { stopped = true; if (synth) synth.cancel(); ac.close(); station = null; btn.textContent = '▶ Transmit'; showOut(); } };
+    btn.textContent = '■ Stop';
+    log('enc', `TRANSMIT · ${groups.length} groups`);
+    (async () => {
+      [[660, 0], [880, 0.35], [740, 0.7], [520, 1.15]].forEach(([f, t]) => tone(f, t, 0.3)); // station interval signal (original motif)
+      await sleep(1800);
+      await say(`Attention. Astra station. ${groups.length} groups.`);
+      for (let k = 0; k < groups.length && !stopped; k++) { mark(k); await say(groups[k].split('').join(' ')); await sleep(300); }
+      if (!stopped) { await say('End of transmission.'); station.stop(); }
+    })();
+  }
+  $('#btn-transmit').addEventListener('click', transmit);
   $$('#view-encrypt .seg button').forEach((b) => b.addEventListener('click', () => {
+    if (station) station.stop();
     outFmt = b.dataset.fmt; $$('#view-encrypt .seg button').forEach((x) => x.classList.toggle('on', x === b)); showOut();
   }));
   $('#btn-encrypt').addEventListener('click', async () => {
@@ -418,7 +458,8 @@
       const obs = toObs(mission), ids = [...mission.ids];
       const res = await C.encrypt({ plaintext: encPlain.value, passphrase: encSecret.value, observation: obs, constellations: ids });
       lastPkg = res.package; showOut();
-      ['#btn-copy', '#btn-download'].forEach((s) => { $(s).disabled = false; });
+      if (station) station.stop();
+      ['#btn-copy', '#btn-download', '#btn-transmit'].forEach((s) => { $(s).disabled = false; });
       lastSent = { pkg: res.package, state: copyState(mission), secret: encSecret.value };
       updateDock();
       lastTrace = { kind: 'ENCRYPT', ok: true, fp: res.trace.fp, keyId: res.trace.keyId, info: res.trace.info, aad: res.trace.aad, pkg: res.package };
@@ -681,6 +722,117 @@
     </div>`;
   }
 
+  /* ---------- celestial navigation: position from measured star altitudes ---------- */
+  const ALL_STARS = CONSTELLATIONS.flatMap((c) => c.stars.map((s) => ({ ...s, con: c.id }))).sort((a, b) => a.mag - b.mag);
+  const starByKey = Object.fromEntries(ALL_STARS.map((s) => [s.key, s]));
+  const kmBetween = (a, b) => A.separation(a.lon, a.lat, b.lon, b.lat) * 111.19;
+  const fmtLat = (v) => `${Math.abs(v).toFixed(3)}° ${v < 0 ? 'S' : 'N'}`, fmtLon = (v) => `${Math.abs(v).toFixed(3)}° ${v < 0 ? 'W' : 'E'}`;
+  let nav = { fix: null, sights: null, truth: null, zoom: true };
+  $('#nav-rows').innerHTML = [0, 1, 2].map((k) => `<div class="navrow">
+      <div><label class="f" for="nav-star-${k}">Star ${k + 1}${k === 2 ? ' (optional)' : ''}</label>
+        <select id="nav-star-${k}"><option value="">${k === 2 ? '— none —' : 'Choose a star'}</option>${ALL_STARS.map((s) => `<option value="${s.key}">${esc(s.name)} · ${esc(s.bayer)} · mag ${s.mag.toFixed(1)}</option>`).join('')}</select></div>
+      <div><label class="f" for="nav-alt-${k}">Altitude °</label><input type="number" id="nav-alt-${k}" step="0.1" min="-1" max="90"></div></div>`).join('');
+  $('#nav-site').innerHTML = SITES.map(([n], i) => `<option value="${i}">${esc(n)}</option>`).join('');
+  $('#nav-practice').addEventListener('click', () => { $('#nav-practice-box').hidden = !$('#nav-practice-box').hidden; });
+  const navJd = () => {
+    const d = $('#nav-date').value, t = $('#nav-time').value;
+    if (!d || !t) throw new Error('Enter the UTC date and time of the sightings');
+    return A.normalizeObservation({ utc: `${d}T${t.length === 5 ? t + ':00' : t}Z`, lat: 0, lon: 0 }).jd;
+  };
+  $('#nav-sim').addEventListener('click', () => {
+    if (!$('#nav-date').value) { $('#nav-date').value = DEMO.observation.utc.slice(0, 10); $('#nav-time').value = DEMO.observation.utc.slice(11, 19); }
+    const [, lat, lon] = SITES[$('#nav-site').value], jd = navJd(), prec = A.precessor(jd), lst = A.norm360(A.gmstDeg(jd) + lon);
+    const seen = ALL_STARS.map((s) => { const p = prec(s.ra, s.dec); return { s, ...A.altAz(lst - p.ra, p.dec, lat) }; }).filter((x) => x.alt > 15 && x.alt < 75);
+    const pick = []; // brightest stars, spread round the sky so the circles cross cleanly
+    for (const x of seen) if (pick.length < 3 && pick.every((p) => Math.abs(((x.az - p.az + 540) % 360) - 180) > 50)) pick.push(x);
+    if (pick.length < 2) { $('#nav-err').textContent = 'Too few catalogue stars well placed from that site at that time; try another time.'; $('#nav-err').hidden = false; return; }
+    [0, 1, 2].forEach((k) => {
+      const x = pick[k];
+      $(`#nav-star-${k}`).value = x ? x.s.key : '';
+      $(`#nav-alt-${k}`).value = x ? ($('#nav-refr').checked ? A.refract(x.alt) : x.alt).toFixed(1) : ''; // a sextant reads to about 0.1°
+    });
+    nav.truth = { name: SITES[$('#nav-site').value][0], lat, lon };
+    $('#nav-err').hidden = true;
+  });
+  $('#nav-fix').addEventListener('click', () => {
+    const err = $('#nav-err'); err.hidden = true;
+    try {
+      const jd = navJd();
+      const sights = [0, 1, 2].map((k) => ({ s: starByKey[$(`#nav-star-${k}`).value], alt: parseFloat($(`#nav-alt-${k}`).value) }))
+        .filter((x) => x.s && Number.isFinite(x.alt)).map((x) => ({ ra: x.s.ra, dec: x.s.dec, alt: x.alt, name: x.s.name }));
+      if (sights.length < 2) throw new Error('Choose at least two stars and enter their altitudes');
+      if (new Set(sights.map((x) => x.name)).size < sights.length) throw new Error('Use different stars for each sighting');
+      const fix = A.celestialFix(jd, sights, $('#nav-refr').checked);
+      nav = { ...nav, fix, sights, jd, zoom: true };
+      renderNavResult(); drawNavMap();
+      log('ok', `FIX · ${fmtLat(fix[0].lat)} ${fmtLon(fix[0].lon)} from ${sights.length} stars`);
+    } catch (e) { err.textContent = e.message; err.hidden = false; }
+  });
+  function nearestSite(p) {
+    return SITES.map(([name, lat, lon]) => ({ name, km: kmBetween(p, { lat, lon }) })).sort((a, b) => a.km - b.km)[0];
+  }
+  function renderNavResult() {
+    const { fix, sights, truth } = nav, r = $('#nav-result');
+    const single = sights.length >= 3 || fix.length < 2 || fix[1].rms > 5 * fix[0].rms + 0.05;
+    const line = (c, i) => {
+      const near = nearestSite(c);
+      return `<div class="fixline"><b>${single ? 'Fix' : `Position ${'AB'[i]}`}</b> ${fmtLat(c.lat)} · ${fmtLon(c.lon)} <span class="muted">· residual ${(c.rms * 60).toFixed(1)}′ · ${near.km < 300 ? `${near.km.toFixed(near.km < 10 ? 1 : 0)} km from ${esc(near.name)}` : 'far from any listed site'}</span></div>`;
+    };
+    const shown = single ? fix.slice(0, 1) : fix;
+    const err = truth ? Math.min(...shown.map((c) => kmBetween(c, truth))) : null;
+    r.className = 'result ok';
+    r.innerHTML = `<div class="rh">${single ? 'POSITION FIXED' : 'TWO POSSIBLE POSITIONS'}</div>${shown.map(line).join('')}
+      ${single ? '' : '<p class="small">Two circles cross twice. Add a third star, or take the one that matches where you roughly think you are.</p>'}
+      ${err !== null ? `<p class="small">Practice check: true site ${esc(truth.name)}, error <b>${err.toFixed(err < 10 ? 2 : 0)} km</b> (altitudes rounded to 0.1°, like a sextant reading).</p>` : ''}`;
+    $('#nav-tag').textContent = `${sights.length} STARS · ${single ? 'UNIQUE' : 'AMBIGUOUS'}`;
+  }
+  // Circle of position: centred where the star is overhead, radius = its zenith distance.
+  function circleOfPosition(jd, s, refraction) {
+    const p = A.precessor(jd)(s.ra, s.dec), gpLat = p.dec * D2R, gpLon = (p.ra - A.gmstDeg(jd)) * D2R;
+    const trueAlt = refraction ? s.alt - (A.refract(s.alt) - s.alt) : s.alt, z = (90 - trueAlt) * D2R, pts = [];
+    for (let b = 0; b <= 360; b += 2) {
+      const br = b * D2R, lat = Math.asin(Math.sin(gpLat) * Math.cos(z) + Math.cos(gpLat) * Math.sin(z) * Math.cos(br));
+      const lon = gpLon + Math.atan2(Math.sin(br) * Math.sin(z) * Math.cos(gpLat), Math.cos(z) - Math.sin(gpLat) * Math.sin(lat));
+      pts.push([lat / D2R, ((lon / D2R + 540) % 360) - 180]);
+    }
+    return pts;
+  }
+  function drawNavMap() {
+    const cv = $('#nav-map'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = W / 2;
+    if (!W) return;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.height = `${H}px`;
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const best = nav.fix && nav.fix[0], zoom = best && nav.zoom;
+    const v = zoom ? { lon0: best.lon - 20, lon1: best.lon + 20, lat0: Math.max(-90, best.lat - 10), lat1: Math.min(90, best.lat + 10) } : { lon0: -180, lon1: 180, lat0: -90, lat1: 90 };
+    const X = (lon) => ((lon - v.lon0) / (v.lon1 - v.lon0)) * W, Y = (lat) => ((v.lat1 - lat) / (v.lat1 - v.lat0)) * H;
+    g.fillStyle = '#070b12'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(143,184,222,.12)'; g.lineWidth = 1; g.font = '10px ' + getComputedStyle(document.body).getPropertyValue('--mono'); g.fillStyle = 'rgba(143,184,222,.45)';
+    const stepG = zoom ? 5 : 30;
+    for (let lon = Math.ceil(v.lon0 / stepG) * stepG; lon <= v.lon1; lon += stepG) { g.beginPath(); g.moveTo(X(lon), 0); g.lineTo(X(lon), H); g.stroke(); g.fillText(`${lon}°`, X(lon) + 3, H - 4); }
+    for (let lat = Math.ceil(v.lat0 / stepG) * stepG; lat <= v.lat1; lat += stepG) { g.beginPath(); g.moveTo(0, Y(lat)); g.lineTo(W, Y(lat)); g.stroke(); g.fillText(`${lat}°`, 3, Y(lat) - 3); }
+    g.fillStyle = 'rgba(201,210,224,.5)';
+    SITES.forEach(([name, lat, lon]) => { g.beginPath(); g.arc(X(lon), Y(lat), 2.2, 0, 2 * Math.PI); g.fill(); if (zoom) g.fillText(name.split(',')[0], X(lon) + 5, Y(lat) + 3); });
+    if (nav.sights) nav.sights.forEach((s, i) => {
+      g.strokeStyle = COLORS[i + 1]; g.lineWidth = 1.5; g.beginPath(); let prev = null;
+      for (const [lat, lon] of circleOfPosition(nav.jd, s, $('#nav-refr').checked)) {
+        const x = X(lon), y = Y(lat);
+        if (prev && Math.abs(x - prev) < W / 2) g.lineTo(x, y); else g.moveTo(x, y);
+        prev = x;
+      }
+      g.stroke(); g.fillStyle = COLORS[i + 1]; g.fillText(s.name, 8, 14 + i * 13);
+    });
+    if (nav.fix) nav.fix.forEach((c, i) => {
+      const x = X(c.lon), y = Y(c.lat);
+      g.strokeStyle = i ? 'rgba(232,163,61,.6)' : '#e8a33d'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.moveTo(x, y - 9); g.lineTo(x, y + 9); g.stroke();
+      g.beginPath(); g.arc(x, y, 6, 0, 2 * Math.PI); g.stroke();
+    });
+    if (nav.truth && zoom) { g.strokeStyle = '#6fbf8e'; g.beginPath(); g.arc(X(nav.truth.lon), Y(nav.truth.lat), 10, 0, 2 * Math.PI); g.stroke(); }
+    if (best) { g.fillStyle = 'rgba(143,184,222,.6)'; g.fillText(zoom ? 'click: world view' : 'click: zoom to fix', W - 110, 14); }
+  }
+  $('#nav-map').addEventListener('click', () => { if (nav.fix) { nav.zoom = !nav.zoom; drawNavMap(); } });
+  window.addEventListener('resize', () => { if (currentView === 'navigate') drawNavMap(); });
+
   /* ---------- missions ---------- */
   let missionsRendered = false;
   function renderMissions() {
@@ -721,6 +873,13 @@
     ['pass', 'Passphrase', 'The shared secret from your orders.'],
     ['sky', 'Sky details', 'Constellations, date, time, place and refraction setting.'],
   ];
+  // Where each courier's route is searched (fictional scenarios, real places).
+  const CHECKPOINTS = {
+    ASTROLABE: 'Checkpoint Charlie', NIGHTFERRY: 'the PVDE police post at Cais do Sodré', SWANSONG: 'a militia roadblock on the Malecón',
+    SOUTHERNCROSS: 'the gate at Honeysuckle Creek tracking station', NORTHERNLANTERN: 'the security cordon round Höfði House',
+  };
+  const checkpointOf = (m) => CHECKPOINTS[m.id] || 'a checkpoint';
+  const redact = (html) => `<span class="redact">${html}</span>`;
   let job = null; // { m, sky, form, pkg, used: { obs, ids, pass } }
   function enterMission(i) {
     const m = MISSIONS[i], o = m.observation;
@@ -732,25 +891,27 @@
         <ol class="mstepper">${['Orders', 'Encrypt', 'Pack', 'Deliver'].map((t, k) => `<li data-s="${k + 1}" class="${k ? '' : 'on'}"><span>${k + 1}</span>${t}</li>`).join('')}</ol>
       </div>
       <div class="grid mgrid">
-        <article class="panel orders">
-          <div class="panel-h"><h2>Your orders</h2><span class="tag">FICTIONAL</span></div>
-          <p class="role">You are the courier. <b>${esc(m.from)}</b> hands you a dispatch for <b>${esc(m.to)}</b>. Encrypt it, then carry to ${esc(m.to)} <b>only what they need</b> to read it. Your route crosses a checkpoint.</p>
+        <article class="panel orders dossier" id="ms-orders">
+          <div class="stamp top">TOP SECRET</div><div class="stamp eyes">EYES ONLY · ${esc(m.to.split(' ')[0])}</div>
+          <div class="fileno">FILE ${esc(m.id)}/${esc(m.observation.utc.slice(0, 4))} · COPY 1 OF 1 · FICTIONAL EXERCISE</div>
+          <div class="panel-h"><h2>Courier orders</h2></div>
+          <p class="role">You are the courier. <b>${esc(m.from)}</b> hands you a dispatch for <b>${esc(m.to)}</b>. Encrypt it, then carry to ${esc(m.to)} <b>only what they need</b> to read it. Your route crosses ${esc(checkpointOf(m))}.</p>
           <p class="brief">${esc(m.briefing)}</p>
           <div class="panel-h sub"><h2>Dispatch</h2></div>
           <pre class="dispatch">${esc(m.plaintext)}</pre>
           <div class="panel-h sub"><h2>Agreed in advance by ${esc(m.from.split(' ')[0])} and ${esc(m.to.split(' ')[0])}</h2></div>
           <dl class="kv">
-            <dt>Constellations</dt><dd>${m.constellations.map((id) => esc(BY_ID[id].name)).join(', ')}</dd>
-            <dt>Date and time</dt><dd>${esc(o.utc.slice(0, 10))} · ${esc(o.utc.slice(11, 19))} UTC</dd>
-            <dt>Place</dt><dd>${esc(m.site)} · ${o.lat}, ${o.lon}</dd>
-            <dt>Refraction</dt><dd>${o.refraction ? 'on' : 'off'}</dd>
-            <dt>Passphrase</dt><dd><code class="amber">${esc(m.passphrase)}</code></dd>
+            <dt>Constellations</dt><dd>${redact(m.constellations.map((id) => esc(BY_ID[id].name)).join(', '))}</dd>
+            <dt>Date and time</dt><dd>${redact(`${esc(o.utc.slice(0, 10))} · ${esc(o.utc.slice(11, 19))} UTC`)}</dd>
+            <dt>Place</dt><dd>${esc(m.site)} · ${redact(`${o.lat}, ${o.lon}`)}</dd>
+            <dt>Refraction</dt><dd>${redact(o.refraction ? 'on' : 'off')}</dd>
+            <dt>Passphrase</dt><dd>${redact(`<code>${esc(m.passphrase)}</code>`)}</dd>
           </dl>
         </article>
         <div class="stack">
           <article class="panel mstep" id="ms-1">
             <div class="panel-h"><h2>1 · Orders</h2></div>
-            <p class="small">Read your orders on the left. ${esc(m.to)} already knows the sky and the passphrase; they were agreed in person, long before today.</p>
+            <p class="small">Read your orders on the left. The key material is redacted until you accept. ${esc(m.to)} already knows the sky and the passphrase; they were agreed in person, long before today.</p>
             <div class="row gap"><button class="btn primary" id="ms-accept">Accept assignment</button></div>
           </article>
           <article class="panel mstep" id="ms-2" hidden>
@@ -788,7 +949,7 @@
       for (let k = n + 1; k <= 4; k++) $(`#ms-${k}`).hidden = true;
       $(`#ms-${n}`).hidden = false; $(`#ms-${n}`).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     };
-    $('#ms-accept').addEventListener('click', () => { reveal(2); drawPreview(); });
+    $('#ms-accept').addEventListener('click', () => { $('#ms-orders').classList.add('declassified'); reveal(2); drawPreview(); });
     $('#ms-encrypt').addEventListener('click', async () => {
       const btn = $('#ms-encrypt'), err = $('#ms-err');
       err.hidden = true; btn.disabled = true; btn.textContent = 'Encrypting…';
@@ -819,7 +980,7 @@
   }
 
   async function deliver(reveal) {
-    const { m } = job, J = $('#ms-journey'), V = $('#ms-verdict'), btn = $('#ms-go');
+    const { m } = job, cp = checkpointOf(m).replace(/^./, (c) => c.toUpperCase()), J = $('#ms-journey'), V = $('#ms-verdict'), btn = $('#ms-go');
     const carry = Object.fromEntries(ITEMS.map(([k]) => [k, $(`.satchel input[value="${k}"]`).checked]));
     const names = ITEMS.filter(([k]) => carry[k]).map(([, t]) => t.toLowerCase());
     const extras = [carry.plain && 'the original dispatch', carry.pass && 'the passphrase', carry.sky && 'the sky details'].filter(Boolean);
@@ -829,13 +990,13 @@
     await step('', `You leave ${esc(m.site)} carrying ${names.length ? esc(names.join(', ')) : 'an empty satchel'}.`);
     // The checkpoint copies everything; real crypto decides what that gets them.
     let compromised = false;
-    if (carry.plain) { compromised = true; await step('bad', 'Checkpoint: your satchel is searched. The guards read the original dispatch in plain text.'); }
+    if (carry.plain) { compromised = true; await step('bad', `${esc(cp)}: your satchel is searched. The guards read the original dispatch in plain text.`); }
     else if (carry.pkg && carry.pass && carry.sky) {
       await C.decrypt({ package: job.pkg, passphrase: job.used.pass, observation: job.used.obs, constellations: job.used.ids });
-      compromised = true; await step('bad', 'Checkpoint: your satchel is searched. With the package, passphrase and sky all together, the guards rebuild the key and decrypt the dispatch.');
+      compromised = true; await step('bad', `${esc(cp)}: your satchel is searched. With the package, passphrase and sky all together, the guards rebuild the key and decrypt the dispatch.`);
     } else if (carry.pkg) {
-      await step(extras.length ? 'warn' : 'ok', `Checkpoint: your satchel is searched. The guards copy the ciphertext but cannot read it; the key needs the passphrase <i>and</i> the exact sky.${extras.length ? ` They also copy ${esc(extras.join(' and '))}.` : ''}`);
-    } else await step(extras.length ? 'warn' : '', `Checkpoint: your satchel is searched.${extras.length ? ` The guards copy ${esc(extras.join(' and '))}.` : ' There is nothing to find.'}`);
+      await step(extras.length ? 'warn' : 'ok', `${esc(cp)}: your satchel is searched. The guards copy the ciphertext but cannot read it; the key needs the passphrase <i>and</i> the exact sky.${extras.length ? ` They also copy ${esc(extras.join(' and '))}.` : ''}`);
+    } else await step(extras.length ? 'warn' : '', `${esc(cp)}: your satchel is searched.${extras.length ? ` The guards copy ${esc(extras.join(' and '))}.` : ' There is nothing to find.'}`);
 
     let plaintext = null, mismatch = [];
     if (!carry.pkg) await step('bad', `${esc(m.to)} receives no encrypted package, so there is nothing to decrypt.`);
