@@ -105,11 +105,12 @@
   let currentView = 'dashboard';
   function go(view) {
     currentView = view;
-    $$('.nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+    const navKey = view === 'mission' ? 'missions' : view; // a field assignment lives under Missions
+    $$('.nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === navKey));
     $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
-    const i = Object.keys(TITLES).indexOf(view) + 1;
-    $('#crumb').textContent = `${pad(i)} / ${TITLES[view].toUpperCase()}`;
-    $('#view-title').textContent = TITLES[view];
+    const i = Object.keys(TITLES).indexOf(navKey) + 1, title = view === 'mission' ? 'Field Assignment' : TITLES[view];
+    $('#crumb').textContent = `${pad(i)} / ${title.toUpperCase()}`;
+    $('#view-title').textContent = title;
     if (view === 'encrypt') { drawObservatory(); renderStrip(); }
     if (view === 'analysis') renderAnalysis();
     if (view === 'missions') renderMissions();
@@ -684,18 +685,15 @@
   let missionsRendered = false;
   function renderMissions() {
     if (missionsRendered) return; missionsRendered = true;
+    const done = doneSet();
     $('#missions').innerHTML = MISSIONS.map((m, i) => `<article class="panel mission">
         <canvas data-m="${i}"></canvas>
         <div class="era">${esc(m.era)}</div><h3>${esc(m.codename)}</h3>
-        <div class="row" style="gap:6px">${m.demo ? '<span class="tag green">DEMO SCENARIO</span>' : ''}<span class="tag">FICTIONAL</span></div>
+        <div class="row" style="gap:6px"><span class="tag green" data-done="${esc(m.id)}" ${done.has(m.id) ? '' : 'hidden'}>✓ COMPLETED</span><span class="tag">FICTIONAL</span></div>
         <p class="brief">${esc(m.briefing)}</p>
-        <div class="meta"><div>FROM <b>${esc(m.from)}</b></div><div>TO <b>${esc(m.to)}</b></div>
-          <div>SITE <b>${esc(m.site)}</b></div><div>SKY <b>${m.constellations.map((id) => BY_ID[id].name).join(', ')}</b></div>
-          <div>UTC <b>${esc(m.observation.utc)}</b></div><div>REFRACTION <b>${m.observation.refraction ? 'on' : 'off'}</b></div>
-          <div>LAT/LON <b>${m.observation.lat}, ${m.observation.lon}</b></div><div>F <b>${m.fingerprint.slice(0, 12)}…</b></div></div>
-        <div class="secret-reveal">Shared secret: <button data-secret="${i}">reveal</button></div>
+        <div class="meta"><div>FROM <b>${esc(m.from)}</b></div><div>TO <b>${esc(m.to)}</b></div><div>SITE <b>${esc(m.site)}</b></div></div>
         <div class="row gap">
-          <button class="btn small primary" data-run="${i}">▶ Run mission</button>
+          <button class="btn small primary" data-enter="${i}">Enter mission →</button>
         </div></article>`).join('') + `<article class="panel mission"><div class="era">Your operation</div><h3>COMPOSE A DISPATCH</h3>
         <p class="brief">Choose any historical date (years 1–9999) and site, then seal your own fictional dispatch. The package never carries the sky, so give your recipient the sky together with the passphrase.</p>
         <div class="row gap"><button class="btn small primary" id="btn-compose">Open Encryption Terminal with template</button></div></article>`;
@@ -705,18 +703,162 @@
     });
     $('#missions').addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.secret) { b.replaceWith(Object.assign(document.createElement('code'), { textContent: `"${MISSIONS[b.dataset.secret].passphrase}"`, className: 'amber' })); }
-      if (b.dataset.run) {
-        // Agent B's side in one press: intercepted package + the briefing's sky and passphrase, then decrypt.
-        const m = MISSIONS[b.dataset.run];
-        setPackageText(C.armor(m.package));
-        Object.assign(recipient, stateFrom(m.observation, m.constellations)); forms.dec.sync();
-        decSecret.value = m.passphrase;
-        log('enc', `MISSION · ${m.codename}`);
-        go('decrypt'); $('#btn-decrypt').click();
-      }
+      if (b.dataset.enter) enterMission(Number(b.dataset.enter));
       if (b.id === 'btn-compose') { go('encrypt'); $('#btn-template').click(); }
     });
+  }
+
+  /* ---------- field assignment: you are the courier ---------- */
+  const DONE_KEY = 'astra.missions.done';
+  function doneSet() { try { return new Set(JSON.parse(localStorage.getItem(DONE_KEY) || '[]')); } catch { return new Set(); } }
+  function markDone(id) {
+    try { localStorage.setItem(DONE_KEY, JSON.stringify([...doneSet().add(id)])); } catch { /* storage disabled: progress just isn't kept */ }
+    const tag = $(`#missions [data-done="${id}"]`); if (tag) tag.hidden = false;
+  }
+  const ITEMS = [
+    ['pkg', 'Encrypted package', 'The ciphertext block you produce in step 2.'],
+    ['plain', 'Original dispatch', 'The plain-text message you were handed.'],
+    ['pass', 'Passphrase', 'The shared secret from your orders.'],
+    ['sky', 'Sky details', 'Constellations, date, time, place and refraction setting.'],
+  ];
+  let job = null; // { m, sky, form, pkg, used: { obs, ids, pass } }
+  function enterMission(i) {
+    const m = MISSIONS[i], o = m.observation;
+    job = { m, sky: blankState(), pkg: null, used: null };
+    $('#assignment').innerHTML = `
+      <div class="mhead">
+        <button class="link" data-goto="missions">← All missions</button>
+        <div class="era">${esc(m.era)}</div><h2 class="mtitle">${esc(m.codename)}</h2>
+        <ol class="mstepper">${['Orders', 'Encrypt', 'Pack', 'Deliver'].map((t, k) => `<li data-s="${k + 1}" class="${k ? '' : 'on'}"><span>${k + 1}</span>${t}</li>`).join('')}</ol>
+      </div>
+      <div class="grid mgrid">
+        <article class="panel orders">
+          <div class="panel-h"><h2>Your orders</h2><span class="tag">FICTIONAL</span></div>
+          <p class="role">You are the courier. <b>${esc(m.from)}</b> hands you a dispatch for <b>${esc(m.to)}</b>. Encrypt it, then carry to ${esc(m.to)} <b>only what they need</b> to read it. Your route crosses a checkpoint.</p>
+          <p class="brief">${esc(m.briefing)}</p>
+          <div class="panel-h sub"><h2>Dispatch</h2></div>
+          <pre class="dispatch">${esc(m.plaintext)}</pre>
+          <div class="panel-h sub"><h2>Agreed in advance by ${esc(m.from.split(' ')[0])} and ${esc(m.to.split(' ')[0])}</h2></div>
+          <dl class="kv">
+            <dt>Constellations</dt><dd>${m.constellations.map((id) => esc(BY_ID[id].name)).join(', ')}</dd>
+            <dt>Date and time</dt><dd>${esc(o.utc.slice(0, 10))} · ${esc(o.utc.slice(11, 19))} UTC</dd>
+            <dt>Place</dt><dd>${esc(m.site)} · ${o.lat}, ${o.lon}</dd>
+            <dt>Refraction</dt><dd>${o.refraction ? 'on' : 'off'}</dd>
+            <dt>Passphrase</dt><dd><code class="amber">${esc(m.passphrase)}</code></dd>
+          </dl>
+        </article>
+        <div class="stack">
+          <article class="panel mstep" id="ms-1">
+            <div class="panel-h"><h2>1 · Orders</h2></div>
+            <p class="small">Read your orders on the left. ${esc(m.to)} already knows the sky and the passphrase; they were agreed in person, long before today.</p>
+            <div class="row gap"><button class="btn primary" id="ms-accept">Accept assignment</button></div>
+          </article>
+          <article class="panel mstep" id="ms-2" hidden>
+            <div class="panel-h"><h2>2 · Encrypt the dispatch</h2></div>
+            <p class="small muted">Set the sky and passphrase exactly as in your orders. Get one wrong and ${esc(m.to)} cannot open it.</p>
+            <div class="mencgrid"><div id="form-courier"></div><canvas class="msky" id="ms-sky" aria-label="Preview of the sky you entered"></canvas></div>
+            <label class="f" for="ms-pass">Passphrase</label>
+            <div class="secret"><input type="password" id="ms-pass" autocomplete="off"><button class="btn small" data-reveal="ms-pass">show</button></div>
+            <div class="row gap"><button class="btn primary" id="ms-encrypt">Encrypt dispatch</button></div>
+            <div class="err" id="ms-err" hidden></div>
+            <pre class="out" id="ms-out" hidden></pre>
+          </article>
+          <article class="panel mstep" id="ms-3" hidden>
+            <div class="panel-h"><h2>3 · Pack your satchel</h2></div>
+            <p class="small muted">Tick what you carry to ${esc(m.to)}. Anything in the satchel can be found at the checkpoint.</p>
+            <div class="satchel">${ITEMS.map(([k, t, d]) => `<label class="item"><input type="checkbox" value="${k}"><span><b>${t}</b><em>${d}</em></span></label>`).join('')}</div>
+            <div class="row gap"><button class="btn primary" id="ms-go">Set off →</button></div>
+          </article>
+          <article class="panel mstep" id="ms-4" hidden>
+            <div class="panel-h"><h2>4 · Delivery</h2></div>
+            <ol class="journey" id="ms-journey"></ol>
+            <div id="ms-verdict"></div>
+            <div class="row gap"><button class="btn small" id="ms-retry">Try again</button><button class="btn small" data-goto="missions">All missions</button></div>
+          </article>
+        </div>
+      </div>`;
+    const drawPreview = () => {
+      const cv = $('#ms-sky'); let s = null;
+      try { s = currentSky(job.sky); } catch { /* incomplete entry */ }
+      if (s) drawSky(cv, s, { selected: job.sky.ids, compact: true, color: true }); else cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+    };
+    job.form = paramForm($('#form-courier'), job.sky, () => { job.form.sync(); drawPreview(); });
+    const reveal = (n) => {
+      $$('.mstepper li').forEach((li) => li.classList.toggle('on', Number(li.dataset.s) <= n));
+      for (let k = n + 1; k <= 4; k++) $(`#ms-${k}`).hidden = true;
+      $(`#ms-${n}`).hidden = false; $(`#ms-${n}`).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+    $('#ms-accept').addEventListener('click', () => { reveal(2); drawPreview(); });
+    $('#ms-encrypt').addEventListener('click', async () => {
+      const btn = $('#ms-encrypt'), err = $('#ms-err');
+      err.hidden = true; btn.disabled = true; btn.textContent = 'Encrypting…';
+      try {
+        const pass = $('#ms-pass').value;
+        const res = await C.encrypt({ plaintext: m.plaintext, passphrase: pass, observation: toObs(job.sky), constellations: [...job.sky.ids] });
+        job.pkg = res.package; job.used = { obs: res.trace.fp.obs, ids: res.trace.fp.ids, pass };
+        $('#ms-out').textContent = C.armor(res.package); $('#ms-out').hidden = false;
+        $$('.satchel input').forEach((x) => { x.checked = false; });
+        log('enc', `MISSION ${m.codename} · dispatch encrypted`);
+        reveal(3);
+      } catch (e) { err.textContent = e.message; err.hidden = false; } finally { btn.disabled = false; btn.textContent = 'Encrypt dispatch'; }
+    });
+    $('#ms-go').addEventListener('click', () => deliver(reveal));
+    $('#ms-retry').addEventListener('click', () => enterMission(i));
+    go('mission');
+  }
+
+  // Where the courier's encryption differs from what the recipient agreed (training feedback only).
+  function keyMismatch(m, used) {
+    const want = A.normalizeObservation(m.observation), out = [];
+    if (used.obs.utc !== want.utc) out.push('date or time');
+    if (used.obs.lat !== want.lat || used.obs.lon !== want.lon) out.push('place');
+    if (used.obs.refraction !== want.refraction) out.push('refraction setting');
+    if (used.ids.join() !== FP.canonicalIds(m.constellations).join()) out.push('constellations');
+    if (used.pass.normalize('NFC') !== m.passphrase.normalize('NFC')) out.push('passphrase');
+    return out;
+  }
+
+  async function deliver(reveal) {
+    const { m } = job, J = $('#ms-journey'), V = $('#ms-verdict'), btn = $('#ms-go');
+    const carry = Object.fromEntries(ITEMS.map(([k]) => [k, $(`.satchel input[value="${k}"]`).checked]));
+    const names = ITEMS.filter(([k]) => carry[k]).map(([, t]) => t.toLowerCase());
+    const extras = [carry.plain && 'the original dispatch', carry.pass && 'the passphrase', carry.sky && 'the sky details'].filter(Boolean);
+    btn.disabled = true; reveal(4); J.innerHTML = ''; V.innerHTML = '';
+    const step = async (cls, html) => { J.insertAdjacentHTML('beforeend', `<li class="${cls}">${html}</li>`); await sleep(700); };
+
+    await step('', `You leave ${esc(m.site)} carrying ${names.length ? esc(names.join(', ')) : 'an empty satchel'}.`);
+    // The checkpoint copies everything; real crypto decides what that gets them.
+    let compromised = false;
+    if (carry.plain) { compromised = true; await step('bad', 'Checkpoint: your satchel is searched. The guards read the original dispatch in plain text.'); }
+    else if (carry.pkg && carry.pass && carry.sky) {
+      await C.decrypt({ package: job.pkg, passphrase: job.used.pass, observation: job.used.obs, constellations: job.used.ids });
+      compromised = true; await step('bad', 'Checkpoint: your satchel is searched. With the package, passphrase and sky all together, the guards rebuild the key and decrypt the dispatch.');
+    } else if (carry.pkg) {
+      await step(extras.length ? 'warn' : 'ok', `Checkpoint: your satchel is searched. The guards copy the ciphertext but cannot read it; the key needs the passphrase <i>and</i> the exact sky.${extras.length ? ` They also copy ${esc(extras.join(' and '))}.` : ''}`);
+    } else await step(extras.length ? 'warn' : '', `Checkpoint: your satchel is searched.${extras.length ? ` The guards copy ${esc(extras.join(' and '))}.` : ' There is nothing to find.'}`);
+
+    let plaintext = null, mismatch = [];
+    if (!carry.pkg) await step('bad', `${esc(m.to)} receives no encrypted package, so there is nothing to decrypt.`);
+    else {
+      try {
+        plaintext = (await C.decrypt({ package: job.pkg, passphrase: m.passphrase, observation: m.observation, constellations: m.constellations })).plaintext;
+        await step('ok', `${esc(m.to)} rebuilds the agreed sky from memory, derives the key and opens the dispatch.`);
+      } catch {
+        mismatch = keyMismatch(m, job.used);
+        await step('bad', `${esc(m.to)} rebuilds the agreed sky, but the GCM tag fails: your key does not match theirs.`);
+      }
+    }
+
+    let ok = false, title, body;
+    if (compromised) { title = 'MISSION FAILED · DISPATCH COMPROMISED'; body = `You carried ${esc(extras.join(' and '))}. The ciphertext is safe to carry only because the key never travels with it.`; }
+    else if (!carry.pkg) { title = 'MISSION FAILED · NOTHING DELIVERED'; body = 'The encrypted package is the one thing that has to travel.'; }
+    else if (plaintext === null) { title = 'MISSION FAILED · RECIPIENT CANNOT DECRYPT'; body = `You encrypted with a different ${esc(mismatch.join(', ') || 'key')} than the one agreed. Re-encrypt using exactly the values in your orders.`; }
+    else if (extras.length) { title = 'DELIVERED · BUT A SECRET IS BURNED'; body = `${esc(m.to)} read the dispatch, but the enemy now holds ${esc(extras.join(' and '))}. ${esc(m.to)} already knew it, so it never needed to travel, and every future dispatch on this key is at risk.`; }
+    else { ok = true; title = 'MISSION COMPLETE'; body = 'You carried only the ciphertext. The guards copied it and learned nothing; the recipient rebuilt the key from the sky and passphrase agreed in advance.'; }
+    V.innerHTML = `<div class="result ${ok ? 'ok' : 'bad'}"><div class="rh">${title}</div><p>${body}</p>${plaintext !== null ? `<pre>${esc(plaintext)}</pre>` : ''}</div>`;
+    log(ok ? 'ok' : 'bad', `MISSION ${m.codename} · ${title}`);
+    if (ok) markDone(m.id);
+    btn.disabled = false; V.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   /* ---------- boot ---------- */

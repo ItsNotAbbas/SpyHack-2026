@@ -19,7 +19,7 @@ const MISSIONS = [
     id: 'NIGHTFERRY', codename: 'OPERATION NIGHT FERRY',
     era: 'Lisbon · January 1943', from: 'GANNET', to: 'HERON',
     site: 'Alfama, Lisbon',
-    briefing: 'HERON memorised the parameters before leaving London: Orion and Canis Major over the Alfama rooftops (38.7139 N, 9.1334 W) at 21:30 UTC on 15 January 1943, refraction ON. Passphrase: "the tide turns at Belem". Enter them by hand in the Decryption Terminal.',
+    briefing: 'HERON memorised the parameters before leaving London: Orion and Canis Major over the Alfama rooftops (38.7139 N, 9.1334 W) at 21:30 UTC on 15 January 1943, refraction ON. Passphrase: "the tide turns at Belem".',
     passphrase: 'the tide turns at Belem',
     observation: { utc: '1943-01-15T21:30:00Z', lat: 38.7139, lon: -9.1334, refraction: true },
     constellations: ['ORI', 'CMA'],
