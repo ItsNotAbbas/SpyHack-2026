@@ -108,10 +108,19 @@
    * single wrong digit and any swap of two neighbouring digits.
    */
   const checkGroup = (digits) => { let s = 0; for (let i = 0; i < digits.length; i++) s += Number(digits[i]) * (i % 9 + 1); return String(s % 100000).padStart(5, '0'); };
-  function toNumbers(input) {
+  // The compact binary form shared by the numbers groups and the over-the-air modem.
+  function packageBytes(input) {
     const p = parsePackage(input);
     const head = new Uint8Array(6); head[0] = 1; head[1] = p.astra; new DataView(head.buffer).setUint32(2, p.alg.iter);
-    const bytes = concat(head, unb64(p.salt), unb64(p.nonce), unb64(p.ct));
+    return concat(head, unb64(p.salt), unb64(p.nonce), unb64(p.ct));
+  }
+  function packageFromBytes(bytes) {
+    if (!(bytes instanceof Uint8Array) || bytes[0] !== 1 || bytes.length < 6 + 16 + 12 + 17) throw new AstraError('FORMAT', 'These figures do not decode to an ASTRA package');
+    const iter = new DataView(bytes.buffer, bytes.byteOffset).getUint32(2);
+    return validatePackage({ astra: bytes[1], alg: { ...ALG, iter }, salt: b64(bytes.slice(6, 22)), nonce: b64(bytes.slice(22, 34)), ct: b64(bytes.slice(34)) });
+  }
+  function toNumbers(input) {
+    const bytes = packageBytes(input);
     const raw = BigInt('0x' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')).toString(10);
     const body = raw.padStart(Math.ceil(raw.length / 5) * 5, '0');
     return (body + checkGroup(body)).match(/.{5}/g).map((g, i) => (i && i % 10 === 0 ? '\n' : '') + g).join(' ').replace(/ \n/g, '\n');
@@ -122,10 +131,7 @@
     const body = all.slice(0, -5);
     if (checkGroup(body) !== all.slice(-5)) throw new AstraError('FORMAT', 'Check group does not match: a figure was copied down wrong');
     let hex = BigInt(body).toString(16); if (hex.length % 2) hex = '0' + hex;
-    const bytes = Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16));
-    if (bytes[0] !== 1 || bytes.length < 6 + 16 + 12 + 17) throw new AstraError('FORMAT', 'Number groups do not decode to an ASTRA package');
-    const iter = new DataView(bytes.buffer).getUint32(2);
-    return validatePackage({ astra: bytes[1], alg: { ...ALG, iter }, salt: b64(bytes.slice(6, 22)), nonce: b64(bytes.slice(22, 34)), ct: b64(bytes.slice(34)) });
+    return packageFromBytes(Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16)));
   }
 
   // Accepts a package object, its JSON text, the armored text block, or numbers-station groups.
@@ -161,6 +167,6 @@
     return { plaintext: dec.decode(pt), package: pkg, trace: { fp, keyId, info, aad: JSON.stringify(headerOf(pkg)) } };
   }
 
-  const api = { encrypt, decrypt, parsePackage, armor, toNumbers, fromNumbers, normalizePassphrase, AstraError, ALG, VERSION, DEFAULT_ITER, b64, unb64 };
+  const api = { encrypt, decrypt, parsePackage, armor, toNumbers, fromNumbers, packageBytes, packageFromBytes, normalizePassphrase, AstraError, ALG, VERSION, DEFAULT_ITER, b64, unb64 };
   if (isNode) module.exports = api; else root.AstraCrypto = api;
 })(typeof self !== 'undefined' ? self : this);
