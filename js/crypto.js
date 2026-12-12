@@ -53,32 +53,23 @@
   }
 
   // Header fields in a fixed order; this exact string is the GCM additional authenticated data.
+  // The package never names the sky: constellations, time and place travel out of band with the passphrase.
   function headerOf(p) {
     return {
       astra: 1,
       alg: { kdf: p.alg.kdf, iter: p.alg.iter, hkdf: p.alg.hkdf, aead: p.alg.aead, fp: p.alg.fp },
       salt: p.salt, nonce: p.nonce,
-      constellations: p.constellations,
-      observation: p.observation && { utc: p.observation.utc, lat: p.observation.lat, lon: p.observation.lon, refraction: p.observation.refraction },
     };
   }
   const aadOf = (p) => enc.encode(JSON.stringify(headerOf(p)));
 
-  async function encrypt({ plaintext, passphrase, observation, constellations, includeMetadata = true, iterations = DEFAULT_ITER }) {
+  async function encrypt({ plaintext, passphrase, observation, constellations, iterations = DEFAULT_ITER }) {
     if (typeof plaintext !== 'string' || plaintext.length === 0) throw new AstraError('PARAM', 'Plaintext is empty');
     const fp = await FP.fingerprint(observation, constellations);
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const nonce = crypto.getRandomValues(new Uint8Array(12));
     const { key, keyId, info } = await deriveKey({ passphrase, fp, salt, iterations, ids: fp.ids });
-    const o = fp.obs;
-    const pkg = {
-      astra: 1,
-      alg: { ...ALG, iter: iterations },
-      salt: b64(salt), nonce: b64(nonce),
-      constellations: includeMetadata ? fp.ids : null,
-      observation: includeMetadata ? { utc: o.utc, lat: o.lat, lon: o.lon, refraction: o.refraction } : null,
-      ct: '',
-    };
+    const pkg = { astra: 1, alg: { ...ALG, iter: iterations }, salt: b64(salt), nonce: b64(nonce), ct: '' };
     const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: aadOf(pkg), tagLength: 128 }, key, enc.encode(plaintext)));
     pkg.ct = b64(ct);
     return { package: { ...headerOf(pkg), ct: pkg.ct }, trace: { fp, keyId, info, aad: JSON.stringify(headerOf(pkg)), ctBytes: ct.length } };
@@ -87,21 +78,18 @@
   function validatePackage(p) {
     const bad = (m) => { throw new AstraError('FORMAT', m); };
     if (!p || typeof p !== 'object' || Array.isArray(p)) bad('Package is not a JSON object');
-    const keys = ['astra', 'alg', 'salt', 'nonce', 'constellations', 'observation', 'ct'];
-    Object.keys(p).forEach((k) => { if (!keys.includes(k)) bad(`Unexpected field "${k}"`); });
+    const keys = ['astra', 'alg', 'salt', 'nonce', 'ct'];
+    Object.keys(p).forEach((k) => { if (!keys.includes(k)) bad(`Unexpected field "${k}"${k === 'observation' || k === 'constellations' ? ': packages must not carry sky details' : ''}`); });
     if (p.astra !== 1) bad('Unsupported package version (expected astra: 1)');
     const a = p.alg || bad('Missing "alg"');
     // Nested fields outside the AAD header would be unauthenticated, so reject them outright.
     const only = (obj, allowed, name) => Object.keys(obj).forEach((k) => { if (!allowed.includes(k)) bad(`Unexpected field "${name}.${k}"`); });
     only(a, ['kdf', 'iter', 'hkdf', 'aead', 'fp'], 'alg');
-    if (p.observation) only(p.observation, ['utc', 'lat', 'lon', 'refraction'], 'observation');
     if (a.kdf !== ALG.kdf || a.hkdf !== ALG.hkdf || a.aead !== ALG.aead || a.fp !== ALG.fp) bad('Unsupported algorithm suite');
     if (!Number.isInteger(a.iter) || a.iter < ITER_MIN || a.iter > ITER_MAX) bad(`PBKDF2 iterations must be ${ITER_MIN}–${ITER_MAX}`);
     if (unb64(p.salt, 'salt').length !== 16) bad('Salt must be 16 bytes');
     if (unb64(p.nonce, 'nonce').length !== 12) bad('Nonce must be 12 bytes');
     if (unb64(p.ct, 'ct').length < 17) bad('Ciphertext too short');
-    if (p.constellations !== null && !(Array.isArray(p.constellations) && p.constellations.every((x) => typeof x === 'string'))) bad('"constellations" must be null or a list');
-    if (p.observation !== null && (typeof p.observation !== 'object' || typeof p.observation.utc !== 'string')) bad('"observation" must be null or an object');
     return p;
   }
 

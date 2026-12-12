@@ -11,6 +11,6 @@ for (const m of MISSIONS) {
     assert.strictEqual((await FP.fingerprint(m.observation, m.constellations)).hex, m.fingerprint);
     const out = await C.decrypt({ package: m.package, passphrase: m.passphrase, observation: m.observation, constellations: m.constellations });
     assert.strictEqual(out.plaintext, m.plaintext);
-    assert.strictEqual(m.package.observation === null, !!m.sealed);
+    assert.ok(!('observation' in m.package) && !('constellations' in m.package));
   });
 }
