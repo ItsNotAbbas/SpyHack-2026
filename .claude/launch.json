@@ -4,7 +4,7 @@
     {
       "name": "astra",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "astra"],
+      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "Astrolabe"],
       "port": 8765
     }
   ]
