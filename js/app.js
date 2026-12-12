@@ -498,7 +498,7 @@
         res.innerHTML = `<div class="rh">✕ AUTHENTICATION FAILURE</div><p>${esc(e.message)}</p>
           <p class="small">The 128-bit GCM tag did not verify, so decryption was aborted before any plaintext was produced. ASTRA cannot tell which input was wrong; that is by design.</p>
           ${h.length ? `<p class="small"><b>Metadata check (only possible because this package is OPEN):</b><br>${h.map(esc).join('<br>')}</p>` : ''}`;
-        lastTrace = { kind: 'DECRYPT', ok: false, fp, keyId: e.trace.keyId, pkg: p, aad: JSON.stringify(p) };
+        lastTrace = { kind: 'DECRYPT', ok: false, fp, keyId: e.trace.keyId, pkg: p };
         log('bad', `DECRYPT FAILED · F′ ${fp.hex.slice(0, 8)} · tag rejected`);
       }
     } catch (e) {

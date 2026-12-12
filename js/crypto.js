@@ -91,6 +91,10 @@
     Object.keys(p).forEach((k) => { if (!keys.includes(k)) bad(`Unexpected field "${k}"`); });
     if (p.astra !== 1) bad('Unsupported package version (expected astra: 1)');
     const a = p.alg || bad('Missing "alg"');
+    // Nested fields outside the AAD header would be unauthenticated, so reject them outright.
+    const only = (obj, allowed, name) => Object.keys(obj).forEach((k) => { if (!allowed.includes(k)) bad(`Unexpected field "${name}.${k}"`); });
+    only(a, ['kdf', 'iter', 'hkdf', 'aead', 'fp'], 'alg');
+    if (p.observation) only(p.observation, ['utc', 'lat', 'lon', 'refraction'], 'observation');
     if (a.kdf !== ALG.kdf || a.hkdf !== ALG.hkdf || a.aead !== ALG.aead || a.fp !== ALG.fp) bad('Unsupported algorithm suite');
     if (!Number.isInteger(a.iter) || a.iter < ITER_MIN || a.iter > ITER_MAX) bad(`PBKDF2 iterations must be ${ITER_MIN}–${ITER_MAX}`);
     if (unb64(p.salt, 'salt').length !== 16) bad('Salt must be 16 bytes');
