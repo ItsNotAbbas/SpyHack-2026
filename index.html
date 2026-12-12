@@ -28,30 +28,27 @@
       </div>
     </div>
     <ul class="nav">
-      <li><button data-view="dashboard" class="active"><span>01</span>Intelligence Dashboard</button></li>
-      <li><button data-view="observatory"><span>02</span>Astronomical Observatory</button></li>
-      <li><button data-view="encrypt"><span>03</span>Encryption Terminal</button></li>
-      <li><button data-view="decrypt"><span>04</span>Decryption Terminal</button></li>
-      <li><button data-view="analysis"><span>05</span>Cryptographic Analysis</button></li>
-      <li><button data-view="missions"><span>06</span>Historical Missions</button></li>
+      <li><button data-view="dashboard" class="active"><span>01</span>Dashboard</button></li>
+      <li><button data-view="observatory"><span>02</span>Observatory</button></li>
+      <li><button data-view="encrypt"><span>03</span>Encrypt</button></li>
+      <li><button data-view="decrypt"><span>04</span>Decrypt</button></li>
+      <li><button data-view="analysis"><span>05</span>Analysis</button></li>
+      <li><button data-view="missions"><span>06</span>Missions</button></li>
     </ul>
     <div class="rail-foot">
-      <div class="kv"><span>BUILD</span><b>ASTRA/1 · FP/1</b></div>
       <div class="kv"><span>NETWORK</span><b class="ok">NONE REQUIRED</b></div>
       <div class="kv"><span>CATALOGUE</span><b id="rail-cat">—</b></div>
-      <p>SpyHack 2026 · Intelligence &amp; Cryptography</p>
+      <p>SpyHack 2026</p>
     </div>
   </nav>
 
   <main>
     <header class="topbar">
       <div>
-        <div class="crumb" id="crumb">01 / INTELLIGENCE DASHBOARD</div>
-        <h1 id="view-title">Intelligence Dashboard</h1>
+        <div class="crumb" id="crumb">01 / DASHBOARD</div>
+        <h1 id="view-title">Dashboard</h1>
       </div>
       <div class="status">
-        <div class="pill"><i class="dot ok"></i>OFFLINE-CAPABLE</div>
-        <div class="pill" id="pill-crypto"><i class="dot"></i>WEBCRYPTO</div>
         <div class="pill" id="pill-selftest"><i class="dot warn"></i>SELF-TEST …</div>
         <div class="clock"><span>UTC</span><b id="utc-clock">--:--:--</b></div>
       </div>
@@ -59,128 +56,109 @@
 
     <!-- 01 DASHBOARD -->
     <section class="view active" id="view-dashboard">
+      <div class="statbar">
+        <div class="stat"><span>Sky</span><b id="st-sky">—</b></div>
+        <div class="stat"><span>Fingerprint</span><b id="st-fp">—</b></div>
+        <div class="stat"><span>Operations</span><b id="st-ops">0</b></div>
+        <div class="stat"><span>Self-test</span><b id="st-self">running…</b></div>
+      </div>
       <div class="grid dash">
         <article class="panel hero">
-          <div class="panel-h"><h2>Live demonstration · <span class="amber">Operation Astrolabe</span></h2><span class="tag">FICTIONAL</span></div>
-          <p class="lede">Two operatives agreed a passphrase and a sky in advance. Agent A seals a dispatch; Agent B, entirely offline, reconstructs the same sky from the Teufelsberg ridge, Berlin, 23:00 UTC on 8 Nov 1983, and opens it. Then we break every parameter and show that the wrong sky, the wrong secret or a tampered package all fail authentication.</p>
+          <div class="panel-h"><h2>Demonstration · <span class="amber">Operation Astrolabe</span></h2></div>
+          <p class="lede">Agent A seals a dispatch keyed to a passphrase and the sky over Berlin, 23:00 UTC, 8 Nov 1983. Agent B rebuilds that sky offline and opens it.</p>
           <div class="agents">
             <div class="agent" id="agent-a">
-              <div class="agent-h"><b>AGENT A</b><span>CARDINAL · sender</span></div>
+              <div class="agent-h"><b>AGENT A</b><span>sender</span></div>
               <ol class="steps" id="steps-a"></ol>
             </div>
             <div class="transit">
               <div class="transit-line"><i id="transit-dot"></i></div>
               <div class="transit-label" id="transit-label">AWAITING DISPATCH</div>
-              <pre class="mini-armor" id="transit-armor"></pre>
             </div>
             <div class="agent" id="agent-b">
-              <div class="agent-h"><b>AGENT B</b><span>HALCYON · recipient</span></div>
+              <div class="agent-h"><b>AGENT B</b><span>recipient</span></div>
               <ol class="steps" id="steps-b"></ol>
             </div>
           </div>
-          <div class="reveal" id="demo-reveal" hidden><div class="reveal-h">RECOVERED PLAINTEXT · GCM TAG VERIFIED</div><pre id="demo-plain"></pre></div>
-          <div class="row gap">
-            <button class="btn primary" id="btn-demo">▶ Run demonstration</button>
-            <button class="btn" id="btn-demo-load">Load parameters into terminals</button>
-            <span class="muted small" id="demo-note">Uses the production KDF setting: PBKDF2 600,000 iterations per key derivation.</span>
-          </div>
+          <div class="reveal" id="demo-reveal" hidden><div class="reveal-h">RECOVERED PLAINTEXT · TAG VERIFIED</div><pre id="demo-plain"></pre></div>
+          <div class="row gap"><button class="btn primary" id="btn-demo">▶ Run demonstration</button></div>
         </article>
 
         <article class="panel matrix-panel">
-          <div class="panel-h"><h2>Failure matrix</h2><span class="tag">AES-256-GCM</span></div>
+          <div class="panel-h"><h2>Failure matrix</h2></div>
           <table class="matrix">
-            <thead><tr><th>Trial</th><th>What changed</th><th>Fingerprint</th><th>Result</th></tr></thead>
+            <thead><tr><th>Change</th><th>Fingerprint</th><th>Result</th></tr></thead>
             <tbody id="matrix-body"></tbody>
           </table>
-          <p class="muted small">Every failure is the same indistinguishable GCM tag rejection: the recipient learns nothing about <em>which</em> parameter was wrong, and no partial plaintext is ever released.</p>
-        </article>
-
-        <article class="panel">
-          <div class="panel-h"><h2>Current configuration</h2><button class="link" data-goto="observatory">Observatory →</button></div>
-          <div id="dash-config" class="kvlist"></div>
-        </article>
-
-        <article class="panel">
-          <div class="panel-h"><h2>Latest fingerprint</h2><button class="link" data-goto="analysis">Analysis →</button></div>
-          <div class="fp-block" id="dash-fp">—</div>
-          <div id="dash-fp-parts" class="fp-parts"></div>
-        </article>
-
-        <article class="panel">
-          <div class="panel-h"><h2>Encryption activity</h2><span class="tag" id="act-count">0 OPS</span></div>
-          <ul class="log" id="activity"></ul>
-        </article>
-
-        <article class="panel">
-          <div class="panel-h"><h2>System status</h2></div>
-          <div class="kvlist" id="sys-status"></div>
+          <p class="muted small">Every failure is the same GCM tag rejection. No partial plaintext is ever released.</p>
         </article>
       </div>
+      <details class="fold">
+        <summary>Activity log &amp; system status</summary>
+        <div class="fold-body two">
+          <ul class="log" id="activity"></ul>
+          <div class="kvlist" id="sys-status"></div>
+        </div>
+      </details>
     </section>
 
     <!-- 02 OBSERVATORY -->
     <section class="view" id="view-observatory">
       <div class="grid obs">
         <article class="panel">
-          <div class="panel-h"><h2>Observation parameters</h2><span class="tag">SHARED WITH ENCRYPTION</span></div>
+          <div class="panel-h"><h2>Observation</h2></div>
           <div id="form-obs"></div>
         </article>
         <article class="panel skypanel">
-          <div class="panel-h"><h2>Celestial plot · alt-azimuth, zenith centred</h2><span class="tag" id="sky-tag">—</span></div>
+          <div class="panel-h"><h2>Sky · zenith centred</h2><span class="muted small mono" id="sky-tag">—</span></div>
           <div class="skywrap">
             <canvas id="sky" aria-label="Sky map showing star positions for the selected observation"></canvas>
             <svg class="sweep" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49.3"/></svg>
           </div>
           <div class="scrub">
             <button class="btn small" id="btn-play" aria-label="Animate time">▶</button>
-            <input type="range" id="scrub" min="0" max="1439" step="1" aria-label="Time of day (UTC)">
+            <input type="range" id="scrub" min="0" max="1439" step="1" aria-label="Time of day">
             <span class="mono" id="scrub-label">--:--</span>
           </div>
+          <div class="readout" id="star-info">Hover a star for details · click to pin</div>
+          <div class="readout fpline"><span>FINGERPRINT</span><code id="obs-fp">—</code></div>
           <div class="row gap">
-            <button class="btn small" id="btn-snap">Snapshot for comparison</button>
-            <button class="btn small" id="btn-snap-clear" hidden>Clear snapshot</button>
-            <span class="small muted" id="snap-diff">Take a snapshot, then change time or place: ghost markers show the old sky.</span>
+            <button class="btn small" id="btn-snap">Snapshot</button>
+            <button class="btn small" id="btn-snap-clear" hidden>Clear</button>
+            <span class="small muted" id="snap-diff">Snapshot, then change time or place to compare.</span>
           </div>
         </article>
-        <article class="panel">
-          <div class="panel-h"><h2>Star intelligence</h2></div>
-          <div id="star-info" class="star-info"><p class="muted">Hover or click a star on the plot.</p></div>
-          <div class="panel-h sub"><h2>Live fingerprint</h2></div>
-          <div class="fp-block" id="obs-fp">—</div>
-          <div id="obs-fp-parts" class="fp-parts"></div>
-        </article>
-        <article class="panel wide">
-          <div class="panel-h"><h2>Temporal reconstruction · same site, same constellations, different moments</h2><span class="tag">PRECESSION · SIDEREAL ROTATION</span></div>
-          <div class="strip" id="strip"></div>
-        </article>
       </div>
+      <details class="fold" id="strip-fold">
+        <summary>Temporal reconstruction · the same sky at six moments</summary>
+        <div class="fold-body"><div class="strip" id="strip"></div></div>
+      </details>
     </section>
 
     <!-- 03 ENCRYPT -->
     <section class="view" id="view-encrypt">
       <div class="grid term">
         <article class="panel">
-          <div class="panel-h"><h2>1 · Dispatch</h2><button class="link" id="btn-template">Insert dispatch template</button></div>
-          <textarea id="enc-plain" rows="7" spellcheck="false" aria-label="Plaintext"></textarea>
-          <div class="panel-h sub"><h2>2 · Sky configuration</h2><span class="tag">SHARED WITH OBSERVATORY</span></div>
+          <div class="panel-h"><h2>Message</h2><button class="link" id="btn-template">Template</button></div>
+          <textarea id="enc-plain" rows="6" spellcheck="false" aria-label="Plaintext"></textarea>
+          <div class="panel-h sub"><h2>Sky</h2></div>
           <div id="form-enc"></div>
-          <div class="panel-h sub"><h2>3 · Shared secret</h2></div>
+          <div class="panel-h sub"><h2>Passphrase</h2></div>
           <div class="secret"><input type="password" id="enc-secret" autocomplete="off" aria-label="Shared secret"><button class="btn small" data-reveal="enc-secret">show</button></div>
-          <label class="check"><input type="checkbox" id="enc-meta" checked> Include reconstruction metadata in package <span class="muted">(untick = SEALED: recipient must already know the sky)</span></label>
-          <div class="row gap"><button class="btn primary" id="btn-encrypt">Generate fingerprint · derive key · encrypt</button></div>
+          <label class="check"><input type="checkbox" id="enc-meta" checked> Include sky details in package <span class="muted">(untick = sealed)</span></label>
+          <div class="row gap"><button class="btn primary" id="btn-encrypt">Encrypt</button></div>
           <div class="err" id="enc-err" hidden></div>
         </article>
         <article class="panel">
-          <div class="panel-h"><h2>Pipeline</h2><button class="link" data-goto="analysis">Full analysis →</button></div>
+          <div class="panel-h"><h2>Pipeline</h2><button class="link" data-goto="analysis">Details →</button></div>
           <ol class="pipeline" id="enc-pipe"></ol>
-          <div class="panel-h sub"><h2>Encrypted package</h2>
+          <div class="panel-h sub"><h2>Package</h2>
             <div class="seg" role="tablist"><button class="on" data-fmt="armor">ARMOR</button><button data-fmt="json">JSON</button></div>
           </div>
-          <pre class="out" id="enc-out">No dispatch sealed yet.</pre>
+          <pre class="out" id="enc-out">Nothing sealed yet.</pre>
           <div class="row gap">
             <button class="btn small" id="btn-copy" disabled>Copy</button>
             <button class="btn small" id="btn-download" disabled>Export .astra</button>
-            <button class="btn small" id="btn-send" disabled>Send to Decryption Terminal →</button>
           </div>
         </article>
       </div>
@@ -190,25 +168,26 @@
     <section class="view" id="view-decrypt">
       <div class="grid term">
         <article class="panel">
-          <div class="panel-h"><h2>1 · Intercepted package</h2>
+          <div class="panel-h"><h2>Package</h2>
             <label class="link file">Import file<input type="file" id="dec-file" accept=".astra,.json,.txt"></label>
           </div>
-          <textarea id="dec-pkg" rows="7" spellcheck="false" placeholder="Paste an ASTRA armored block or JSON package…" aria-label="Encrypted package"></textarea>
+          <textarea id="dec-pkg" rows="6" spellcheck="false" placeholder="Paste an ASTRA armored block or JSON package…" aria-label="Encrypted package"></textarea>
           <div id="dec-summary" class="pkg-summary"></div>
-          <div class="panel-h sub"><h2>2 · Reconstruct the sky</h2><button class="link" id="btn-prefill">Prefill from package metadata</button></div>
+          <div class="panel-h sub"><h2>Sky</h2><button class="link" id="btn-prefill" hidden>Use sky from package</button></div>
           <div id="form-dec"></div>
-          <div class="panel-h sub"><h2>3 · Shared secret</h2></div>
+          <div class="panel-h sub"><h2>Passphrase</h2></div>
           <div class="secret"><input type="password" id="dec-secret" autocomplete="off" aria-label="Shared secret"><button class="btn small" data-reveal="dec-secret">show</button></div>
           <div class="row gap">
-            <button class="btn primary" id="btn-decrypt">Regenerate fingerprint · derive key · decrypt</button>
+            <button class="btn primary" id="btn-decrypt">Decrypt</button>
             <button class="btn small" id="btn-tamper" title="Flip one bit of the ciphertext">Tamper 1 bit</button>
+            <button class="btn small" id="btn-clear">Clear</button>
           </div>
         </article>
         <article class="panel">
-          <div class="panel-h"><h2>Pipeline</h2><button class="link" data-goto="analysis">Full analysis →</button></div>
+          <div class="panel-h"><h2>Pipeline</h2><button class="link" data-goto="analysis">Details →</button></div>
           <ol class="pipeline" id="dec-pipe"></ol>
           <div class="panel-h sub"><h2>Result</h2></div>
-          <div id="dec-result" class="result idle">Awaiting reconstruction.</div>
+          <div id="dec-result" class="result idle"></div>
         </article>
       </div>
     </section>
@@ -220,11 +199,12 @@
 
     <!-- 06 MISSIONS -->
     <section class="view" id="view-missions">
-      <p class="lede wide-lede">Preconfigured, entirely <b>fictional</b> scenarios set against real historical dates and places. They demonstrate temporal reconstruction: the sky is recomputed for the historical moment from J2000 catalogue positions. No claim is made that any such system was ever used. Each package below was generated in Node.js and is re-opened here by your browser: a live cross-machine determinism check.</p>
+      <p class="lede wide-lede">Fictional operations set on real historical dates and places. Each sky is recomputed for that moment from J2000 star positions. The packages were made in Node.js and open in your browser, which checks that both compute identical fingerprints.</p>
       <div class="missions" id="missions"></div>
     </section>
   </main>
 </div>
+<button class="dock" id="btn-transfer" hidden title="Move package, sky and passphrase to the Decryption Terminal">Transfer to Decrypt <span aria-hidden="true">→</span></button>
 <div class="tooltip" id="tooltip" hidden></div>
 
 <script src="js/catalog.js"></script>

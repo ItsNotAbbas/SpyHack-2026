@@ -25,10 +25,10 @@ The **Intelligence Dashboard** opens with the demonstration ready. Press **▶ R
 
 | Section | What it does |
 |---|---|
-| 01 Intelligence Dashboard | Live Agent A → Agent B demo (Operation Astrolabe), then a 7-trial **failure matrix**, activity log, current config, latest fingerprint, system status, and a golden-vector self-test that runs on load |
+| 01 Intelligence Dashboard | Live Agent A → Agent B demo (Operation Astrolabe), then a 7-trial **failure matrix**, a status strip (sky, fingerprint, operations, self-test), and a folded activity log and system status |
 | 02 Astronomical Observatory | Zenith-centred alt-az sky plot of 11 constellations and 80 stars, hover/click star intelligence, date/time/zone/site controls, time scrubber with animation, **snapshot comparison** (ghost overlay, star-bin and fingerprint-bit diff), and a **temporal reconstruction** strip (T₀, +2 h, +1 day, +3 months, +1 year, ±1000 years) |
-| 03 Encryption Terminal | Plaintext with a dispatch template, constellation and sky config, shared secret, OPEN/SEALED toggle, animated 6-step pipeline, armored or JSON output, copy, `.astra` export, send to the decryptor |
-| 04 Decryption Terminal | Paste or import a package with a live summary, prefill from metadata (OPEN only), independent sky reconstruction, a "tamper 1 bit" button, and plaintext recovery or authentication failure |
+| 03 Encryption Terminal | Plaintext with a dispatch template, constellation and sky config, shared secret, OPEN/SEALED toggle, animated 6-step pipeline, armored or JSON output, copy, `.astra` export, and a side **Transfer to Decrypt** tab that moves the package, sky and passphrase across in one press |
+| 04 Decryption Terminal | Starts empty. Paste or import a package with a live summary, "use sky from package" (OPEN only), independent sky reconstruction, a "tamper 1 bit" button, and plaintext recovery or authentication failure |
 | 05 Cryptographic Analysis | Key-derivation tree, canonical observation (JD, GMST, LST), star table (J2000 → of date → alt/az), every canonical feature line and digest, composite record, KDF parameters, AAD, security notes |
 | 06 Historical Missions | Five fictional scenarios (Berlin 1983, Lisbon 1943, Havana 1962, Canberra 1969, Reykjavík 1986). Two are SEALED, so you must type the sky in from the briefing |
 
